@@ -1,0 +1,113 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+  <%- include('../partials/flash') %>
+
+  <div class="mb-8">
+    <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Usuarios</h1>
+    <p class="mt-1 text-sm text-slate-500">Cuentas de Supabase Auth y su acceso al portal.</p>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <!-- Alta de usuario -->
+    <div class="card h-fit p-6 lg:order-2">
+      <h2 class="mb-4 text-sm font-semibold text-slate-900">Crear usuario</h2>
+      <form method="post" action="/admin/users" class="space-y-4">
+        <div>
+          <label class="label" for="new-email">Email</label>
+          <input class="input" type="email" id="new-email" name="email" required placeholder="nombre@empresa.com" />
+        </div>
+        <div>
+          <label class="label" for="new-name">Nombre completo</label>
+          <input class="input" id="new-name" name="full_name" placeholder="Juan Pérez" />
+        </div>
+        <div>
+          <label class="label" for="new-password">Contraseña inicial</label>
+          <input class="input" type="password" id="new-password" name="password" required minlength="8"
+                 autocomplete="new-password" placeholder="mínimo 8 caracteres" />
+        </div>
+        <div>
+          <label class="label" for="new-role">Rol</label>
+          <select class="input" id="new-role" name="role">
+            <option value="viewer">Lector</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary w-full">Crear y asignar permisos</button>
+        <p class="text-xs text-slate-500">
+          El usuario queda con el email confirmado. Pasale la contraseña por un canal seguro y pedile que la cambie.
+        </p>
+      </form>
+    </div>
+
+    <!-- Listado -->
+    <div class="card overflow-hidden lg:order-1 lg:col-span-2">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-5 py-3 font-semibold">Usuario</th>
+            <th class="px-5 py-3 font-semibold">Rol</th>
+            <th class="px-5 py-3 font-semibold">Tableros</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          <% users.forEach(function (u) { %>
+            <tr class="hover:bg-slate-50">
+              <td class="px-5 py-4">
+                <p class="font-medium text-slate-900"><%= u.full_name || '—' %></p>
+                <p class="text-xs text-slate-500"><%= u.email %></p>
+              </td>
+              <td class="px-5 py-4">
+                <% if (u.role === 'admin') { %>
+                  <span class="badge bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">Admin</span>
+                <% } else { %>
+                  <span class="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">Lector</span>
+                <% } %>
+                <% if (!u.is_active) { %>
+                  <span class="badge ml-1 bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-100">Inactivo</span>
+                <% } %>
+              </td>
+              <td class="px-5 py-4 text-slate-500">
+                <%= u.role === 'admin' ? 'todos' : (u.dashboard_permissions && u.dashboard_permissions[0] ? u.dashboard_permissions[0].count : 0) %>
+              </td>
+              <td class="px-5 py-4">
+                <div class="flex items-center justify-end gap-2">
+                  <a href="/admin/users/<%= u.id %>/permissions" class="btn-ghost !px-3 !py-1.5 text-xs">Permisos</a>
+                  <form method="post" action="/admin/users/<%= u.id %>/delete"
+                        data-confirm="¿Eliminar definitivamente a <%= u.email %>?">
+                    <button type="submit" class="btn-danger !px-3 !py-1.5 text-xs"
+                            <%= u.id === currentUser.id ? 'disabled' : '' %>>Eliminar</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Edicion inline de rol / estado -->
+            <tr class="bg-slate-50/60">
+              <td colspan="4" class="px-5 py-3">
+                <form method="post" action="/admin/users/<%= u.id %>" class="flex flex-wrap items-center gap-3">
+                  <input class="input !w-auto !py-1.5 text-xs" name="full_name" value="<%= u.full_name || '' %>"
+                         placeholder="Nombre completo" />
+                  <select class="input !w-auto !py-1.5 text-xs" name="role">
+                    <option value="viewer" <%= u.role === 'viewer' ? 'selected' : '' %>>Lector</option>
+                    <option value="admin"  <%= u.role === 'admin'  ? 'selected' : '' %>>Administrador</option>
+                  </select>
+                  <label class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" name="is_active" class="checkbox !h-3.5 !w-3.5" <%= u.is_active ? 'checked' : '' %> />
+                    Activo
+                  </label>
+                  <button type="submit" class="btn-ghost !px-3 !py-1.5 text-xs">Guardar</button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+</body>
+</html>

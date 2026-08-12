@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@keyframes splash-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+           transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2
+           focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus:ring-brand-500;
+  }
+  .btn-ghost {
+    @apply btn border border-slate-300 bg-white text-slate-700 shadow-sm
+           hover:bg-slate-50 hover:text-slate-900 focus:ring-slate-400;
+  }
+  .btn-danger {
+    @apply btn border border-rose-200 bg-white text-rose-600 shadow-sm
+           hover:bg-rose-50 focus:ring-rose-400;
+  }
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900
+           shadow-sm placeholder-slate-400 focus:border-brand-500 focus:outline-none
+           focus:ring-1 focus:ring-brand-500;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .checkbox {
+    @apply h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600
+           focus:ring-2 focus:ring-brand-500 focus:ring-offset-0;
+  }
+  /* Embed de Power BI. La barra inferior trae las pestañas de paginas y los
+     botones de compartir (Facebook, X, LinkedIn, enlace) y pantalla completa.
+
+     No hay forma de tocar el contenido del iframe: es otro origen. Y el
+     parametro `chromeless=true` no aplica a publish-to-web. Lo unico que
+     funciona es empujarla fuera del area visible: el iframe se estira por
+     debajo del contenedor, que recorta con overflow. Es solo visual: la URL del
+     reporte sigue estando en el DOM. */
+  .embed-frame {
+    @apply relative overflow-hidden;
+    /* La barra ronda los 40-48px, pero no es un valor fijo: crece cuando las
+       pestañas del reporte envuelven en dos filas y el redondeo a subpixel del
+       navegador puede dejar asomar una franja de 1px. Por eso el recorte no es
+       un numero suelto sino un rango: nunca menos de 64px (barra alta + margen)
+       y hasta 96px si el contenedor es grande, que es cuando Power BI dibuja la
+       barra mas alta. El excedente se come el letterbox del canvas, no el
+       contenido. */
+    --pbi-bar-height: clamp(64px, 8%, 96px);
+  }
+  .embed-frame iframe {
+    @apply absolute inset-x-0 top-0 w-full border-0;
+    height: calc(100% + var(--pbi-bar-height));
+  }
+
+  /* Splash de carga. Tapa toda la ventana y se descarta solo despues de un
+     rato; aparece en cada carga de pagina, no solo la primera de la sesion. */
+  .splash {
+    @apply fixed inset-0 z-50 flex flex-col items-center justify-center gap-7;
+    /* Mismo eje y mismos tonos que el fondo del logo (muestreado del archivo:
+       #35455c arriba a la derecha, #081d32 abajo a la izquierda) para que el
+       recuadro de la imagen no se recorte contra la pantalla. */
+    background: linear-gradient(225deg, #2f4058 0%, #182a41 52%, #0a1e33 100%);
+    transition: opacity 450ms ease;
+  }
+  .splash.is-leaving {
+    @apply pointer-events-none opacity-0;
+  }
+  .splash-logo {
+    width: clamp(150px, 30vmin, 260px);
+    height: auto;
+    animation: splash-logo-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  /* El logo de archivo trae su propio fondo cuadrado. En vez de redondear las
+     esquinas, lo desvanecemos contra la pantalla: la mascara queda opaca hasta
+     el 72% del radio (la huella y su sombra ocupan ~66%) y se apaga al llegar
+     al borde. Si el archivo tuviera fondo transparente, no se nota. */
+  .splash-logo-file {
+    -webkit-mask-image: radial-gradient(circle closest-side, #000 72%, transparent 100%);
+    mask-image: radial-gradient(circle closest-side, #000 72%, transparent 100%);
+  }
+  .splash-word {
+    @apply text-lg font-light lowercase;
+    color: #ecd6bb;
+    letter-spacing: 0.42em;
+    /* El tracking agrega aire a la derecha: lo compensamos para que el texto
+       quede optimamente centrado bajo el logo. */
+    text-indent: 0.42em;
+    animation: splash-word-in 700ms 220ms ease-out both;
+  }
+
+  /* Encabezados verticales de la matriz de permisos: permiten columnas angostas
+     aunque el nombre del usuario sea largo. */
+  .th-vertical {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+  }
+}
+
+/* Fuera de @layer: adentro, el compilador se come el media query y el
+   `animation: none` termina aplicandose a todo el mundo. */
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-word {
+    animation: none;
+  }
+}

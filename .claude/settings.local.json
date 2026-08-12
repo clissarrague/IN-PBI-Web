@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(node --input-type=module -e ' *)",
+      "PowerShell(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Get-Process -Id $_ | Select-Object Id, ProcessName, StartTime })",
+      "Bash(rm public/img/imprinting-logo.svg)",
+      "Bash(cp public/img/logo.jfif public/img/imprinting-logo.jpg)",
+      "Bash(node -e ' *)",
+      "PowerShell(Get-Date; [DateTimeOffset]::UtcNow; w32tm /query /status 2>$null | Select-String \"Last Successful Sync|Source\")",
+      "Bash(curl -s -o /dev/null -w \"status=%{http_code}\\\\n\" http://localhost:3000/login)",
+      "Bash(curl -s -b \"pbn.sid=s%3Afake-old-session-id.abc\" -o /tmp/resp.html -w \"status=%{http_code}\\\\n\" http://localhost:3000/login)",
+      "Read(//tmp/**)",
+      "Bash(pkill -f \"node --use-system-ca src/server.js\")",
+      "PowerShell(Stop-Process -Id 6392 -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; \"puerto libre: $\\(-not \\(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue\\)\\)\")",
+      "Bash(curl -s -b pbn.sid=__CMDSUB_OUTPUT__ -o /tmp/dash.html -w 'status=%{http_code}\\\\n' http://localhost:3000/dashboards)",
+      "Bash(curl -s -b pbn.sid=__CMDSUB_OUTPUT__ -o /tmp/admin.html -w 'status=%{http_code}\\\\n' http://localhost:3000/admin/dashboards)",
+      "Bash(node -e \"console.log\\(JSON.stringify\\(JSON.parse\\(require\\('fs'\\).readFileSync\\('vercel.json'\\)\\), null, 2\\)\\)\")",
+      "Bash(rm -f /tmp/cookie.txt /tmp/e2e.txt /tmp/dash.html /tmp/admin.html /tmp/resp.html /tmp/server.log 2>/dev/null; echo ok)"
+    ]
+  }
+}

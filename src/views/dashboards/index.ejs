@@ -1,0 +1,55 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+  <%- include('../partials/flash') %>
+
+  <div class="mb-8 flex items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Mis tableros</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        <% if (currentUser.role === 'admin') { %>
+          Como administrador ves todos los tableros activos.
+        <% } else { %>
+          <%= total %> tablero<%= total === 1 ? '' : 's' %> asignado<%= total === 1 ? '' : 's' %> a tu cuenta.
+        <% } %>
+      </p>
+    </div>
+  </div>
+
+  <% if (total === 0) { %>
+    <div class="card flex flex-col items-center justify-center px-6 py-20 text-center">
+      <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-2xl">📊</div>
+      <h2 class="text-lg font-medium text-slate-900">Todavía no tenés tableros asignados</h2>
+      <p class="mt-1 max-w-sm text-sm text-slate-500">
+        Cuando el administrador te dé acceso a un reporte, va a aparecer acá.
+      </p>
+    </div>
+  <% } %>
+
+  <% Object.entries(groups).forEach(function ([category, items]) { %>
+    <section class="mb-10">
+      <h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400"><%= category %></h2>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <% items.forEach(function (d) { %>
+          <a href="/dashboards/<%= d.id %>"
+             class="card group flex flex-col p-5 transition hover:border-brand-300 hover:shadow-md">
+            <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.5h4.5V21H3v-7.5Zm6.75-9h4.5V21h-4.5V4.5Zm6.75 5.25H21V21h-4.5V9.75Z" />
+              </svg>
+            </div>
+            <h3 class="font-medium text-slate-900 group-hover:text-brand-700"><%= d.name %></h3>
+            <% if (d.description) { %>
+              <p class="mt-1 line-clamp-2 text-sm text-slate-500"><%= d.description %></p>
+            <% } %>
+            <span class="mt-4 text-xs font-medium text-slate-400 group-hover:text-brand-600">Abrir tablero →</span>
+          </a>
+        <% }) %>
+      </div>
+    </section>
+  <% }) %>
+</main>
+
+</body>
+</html>

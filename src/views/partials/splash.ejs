@@ -1,0 +1,57 @@
+<%
+/* Splash de carga. Se muestra en cada carga de pagina (no una vez por sesion):
+   cada navegacion completa es una carga de documento nueva, asi que este
+   partial y la animacion de app.js corren de cero cada vez, sin gate.
+
+   Si existe public/img/imprinting-logo.(svg|png|webp|jpg) se usa ese archivo:
+   es el logo de verdad. El SVG de abajo es solo el respaldo para que la app no
+   quede sin marca mientras el archivo no este.
+
+   El SVG son anillos concentricos de centro (100,150) y radios 76/56/36/16.
+   Las patas son verticales; las dos barras sueltas del anillo externo van casi
+   rectas (curva muy suave, no el arco real del circulo) porque el arco de r=76
+   se cierra hacia adentro al bajar y se cruzaria con las patas del anillo de
+   r=56. El viewBox esta calculado sobre el bounding box real del trazo para que
+   la marca quede centrada. */
+%>
+<div class="splash" data-splash aria-hidden="true">
+  <% if (brandLogo) { %>
+    <img class="splash-logo splash-logo-file" src="<%= brandLogo %>" alt="ImprintingNow" />
+  <% } else { %>
+  <svg class="splash-logo" viewBox="6 57 188 200" xmlns="http://www.w3.org/2000/svg" role="img"
+       aria-label="ImprintingNow">
+    <defs>
+      <linearGradient id="splash-copper" x1="0" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#d18d55" />
+        <stop offset="50%" stop-color="#e3ab71" />
+        <stop offset="100%" stop-color="#a05c30" />
+      </linearGradient>
+      <linearGradient id="splash-gold" x1="0" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#edc38c" />
+        <stop offset="45%" stop-color="#f6d7a6" />
+        <stop offset="100%" stop-color="#c9834e" />
+      </linearGradient>
+      <filter id="splash-relief" x="-15%" y="-12%" width="130%" height="128%">
+        <feDropShadow dx="2" dy="4" stdDeviation="3.5" flood-color="#040d19" flood-opacity="0.5" />
+      </filter>
+    </defs>
+
+    <g fill="none" stroke-linecap="round" stroke-width="13" filter="url(#splash-relief)">
+      <!-- Anillo externo (r=76): casquete superior y las dos barras sueltas. -->
+      <path stroke="url(#splash-copper)" d="M28.6 124 A76 76 0 0 1 171.4 124" />
+      <path stroke="url(#splash-copper)" d="M24 156 Q22.5 180 26 204" />
+      <path stroke="url(#splash-copper)" d="M176 156 Q178 186 175 224" />
+
+      <!-- Arco alto (r=56), el mas claro del conjunto. -->
+      <path stroke="url(#splash-gold)" d="M44 240 L44 150 A56 56 0 0 1 156 150 L156 232" />
+
+      <!-- Anillos internos (r=36 y r=16) y el nucleo. -->
+      <path stroke="url(#splash-copper)" d="M64 228 L64 150 A36 36 0 0 1 136 150 L136 214" />
+      <path stroke="url(#splash-gold)" d="M84 212 L84 150 A16 16 0 0 1 116 150 L116 194" />
+      <path stroke="url(#splash-copper)" d="M100 220 L100 240" />
+    </g>
+  </svg>
+  <% } %>
+
+  <p class="splash-word">imprinting Now</p>
+</div>

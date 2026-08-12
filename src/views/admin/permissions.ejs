@@ -1,0 +1,68 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+  <%- include('../partials/flash') %>
+
+  <a href="/admin/users" class="text-xs font-medium text-slate-500 hover:text-slate-900">← Volver a usuarios</a>
+  <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+    <%= profile.full_name || profile.email %>
+  </h1>
+  <p class="mb-8 mt-1 text-sm text-slate-500">
+    <%= profile.email %> ·
+    <%= grantedCount %> tablero<%= grantedCount === 1 ? '' : 's' %> asignado<%= grantedCount === 1 ? '' : 's' %>
+  </p>
+
+  <% if (profile.role === 'admin') { %>
+    <div class="mb-6 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+      Esta cuenta es <strong>administradora</strong>: ve todos los tableros activos sin importar lo que marques acá.
+      Los permisos igual se guardan, y aplican si más adelante pasa a ser lector.
+    </div>
+  <% } %>
+
+  <form method="post" action="/admin/users/<%= profile.id %>/permissions" id="perm-form" class="space-y-6">
+    <% if (!Object.keys(groups).length) { %>
+      <div class="card px-6 py-12 text-center text-sm text-slate-500">
+        No hay tableros cargados todavía.
+        <a href="/admin/dashboards/new" class="font-medium text-brand-600 hover:underline">Creá el primero</a>.
+      </div>
+    <% } %>
+
+    <% Object.entries(groups).forEach(function ([category, items]) { %>
+      <section class="card overflow-hidden">
+        <h2 class="border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <%= category %>
+        </h2>
+        <ul class="divide-y divide-slate-200">
+          <% items.forEach(function (d) { %>
+            <li>
+              <label class="flex cursor-pointer items-start gap-3 px-5 py-4 hover:bg-slate-50">
+                <input type="checkbox" name="dashboard_ids" value="<%= d.id %>" class="checkbox mt-0.5"
+                       <%= d.granted ? 'checked' : '' %> />
+                <span class="min-w-0">
+                  <span class="block font-medium text-slate-900">
+                    <%= d.name %>
+                    <% if (!d.is_active) { %>
+                      <span class="badge ml-1 bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>
+                    <% } %>
+                  </span>
+                  <% if (d.description) { %>
+                    <span class="block text-sm text-slate-500"><%= d.description %></span>
+                  <% } %>
+                </span>
+              </label>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+    <% }) %>
+
+    <div class="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-100/95 py-4 backdrop-blur">
+      <button type="button" class="btn-ghost" data-toggle-all="#perm-form">Marcar / desmarcar todos</button>
+      <button type="submit" class="btn-primary">Guardar permisos</button>
+    </div>
+  </form>
+</main>
+
+</body>
+</html>
