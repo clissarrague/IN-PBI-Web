@@ -16,7 +16,14 @@
       "Bash(curl -s -b pbn.sid=__CMDSUB_OUTPUT__ -o /tmp/dash.html -w 'status=%{http_code}\\\\n' http://localhost:3000/dashboards)",
       "Bash(curl -s -b pbn.sid=__CMDSUB_OUTPUT__ -o /tmp/admin.html -w 'status=%{http_code}\\\\n' http://localhost:3000/admin/dashboards)",
       "Bash(node -e \"console.log\\(JSON.stringify\\(JSON.parse\\(require\\('fs'\\).readFileSync\\('vercel.json'\\)\\), null, 2\\)\\)\")",
-      "Bash(rm -f /tmp/cookie.txt /tmp/e2e.txt /tmp/dash.html /tmp/admin.html /tmp/resp.html /tmp/server.log 2>/dev/null; echo ok)"
+      "Bash(rm -f /tmp/cookie.txt /tmp/e2e.txt /tmp/dash.html /tmp/admin.html /tmp/resp.html /tmp/server.log 2>/dev/null; echo ok)",
+      "Bash(node -e \"console.log\\(require\\('crypto'\\).randomBytes\\(48\\).toString\\('hex'\\)\\)\")",
+      "Bash(curl -s http://localhost:3000/login)",
+      "Bash(curl -s http://localhost:3000/una-ruta-que-no-existe)",
+      "Bash(curl -s -o /dev/null -w \"loading-mode.js status=%{http_code}\\\\n\" http://localhost:3000/js/loading-mode.js)",
+      "Bash(node --check public/js/app.js)",
+      "Bash(node --check public/js/loading-mode.js)",
+      "Bash(npx tailwindcss *)"
     ]
   }
 }

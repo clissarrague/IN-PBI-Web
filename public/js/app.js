@@ -22,11 +22,16 @@ document.addEventListener('click', (event) => {
   })
 })
 
-// Cierra el splash de carga: se muestra en cada carga de pagina (no solo la
-// primera de la sesion), asi que no hay gate que revisar aca.
+// Cierra la pantalla de carga: se muestra en cada carga de pagina (no solo la
+// primera de la sesion), asi que no hay gate que revisar aca. La variante
+// "brand" (F5 o menu inicial) queda mas tiempo, como una intro; la "generic"
+// (click a otra pagina) es una transicion breve, no un momento de marca.
 document.addEventListener('DOMContentLoaded', () => {
   const splash = document.querySelector('[data-splash]')
   if (!splash) return
+
+  const isBrand = document.documentElement.dataset.loading === 'brand'
+  const delay = isBrand ? 1600 : 450
 
   window.setTimeout(() => {
     splash.classList.add('is-leaving')
@@ -34,5 +39,5 @@ document.addEventListener('DOMContentLoaded', () => {
     // Red de seguridad: si la transicion no llega a correr (pestaña en segundo
     // plano, motion reducido) el nodo se saca igual.
     window.setTimeout(() => splash.remove(), 1200)
-  }, 1600)
+  }, delay)
 })

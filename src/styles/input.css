@@ -30,6 +30,12 @@
   }
 }
 
+@keyframes splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
@@ -89,8 +95,13 @@
     height: calc(100% + var(--pbi-bar-height));
   }
 
-  /* Splash de carga. Tapa toda la ventana y se descarta solo despues de un
-     rato; aparece en cada carga de pagina, no solo la primera de la sesion. */
+  /* Pantalla de carga. Tapa toda la ventana y se descarta sola despues de un
+     rato. Dos variantes en el mismo overlay, elegidas por el script inline de
+     partials/head.ejs via el atributo data-loading en <html> (ver comentario
+     alli): "brand" muestra .splash-brand y tapa con el gradiente oscuro de
+     marca; "generic" muestra .splash-generic (spinner) sobre el fondo claro
+     habitual de la app. Por defecto (sin JS, o mientras el atributo no esta
+     seteado) se ve la variante brand, para no quedar en blanco. */
   .splash {
     @apply fixed inset-0 z-50 flex flex-col items-center justify-center gap-7;
     /* Mismo eje y mismos tonos que el fondo del logo (muestreado del archivo:
@@ -101,6 +112,27 @@
   }
   .splash.is-leaving {
     @apply pointer-events-none opacity-0;
+  }
+  html[data-loading='generic'] .splash {
+    /* bg-slate-100 (Tailwind) solo pisa background-color: el background-image
+       (el degradado) de la regla base de arriba es otra capa y sigue
+       pintandose encima si no se lo apaga explicitamente aca. */
+    background-image: none;
+    @apply bg-slate-100;
+  }
+  html[data-loading='generic'] .splash-brand {
+    @apply hidden;
+  }
+  html[data-loading='brand'] .splash-generic,
+  .splash-generic {
+    @apply hidden;
+  }
+  html[data-loading='generic'] .splash-generic {
+    @apply flex;
+  }
+
+  .splash-brand {
+    @apply flex flex-col items-center gap-7;
   }
   .splash-logo {
     width: clamp(150px, 30vmin, 260px);
@@ -125,6 +157,15 @@
     animation: splash-word-in 700ms 220ms ease-out both;
   }
 
+  /* Variante generica: un spinner simple, sin marca, para no repetir la intro
+     en cada click interno. */
+  .splash-spinner {
+    @apply h-10 w-10 rounded-full;
+    border: 3px solid theme('colors.brand.100');
+    border-top-color: theme('colors.brand.600');
+    animation: splash-spin 700ms linear infinite;
+  }
+
   /* Encabezados verticales de la matriz de permisos: permiten columnas angostas
      aunque el nombre del usuario sea largo. */
   .th-vertical {
@@ -138,7 +179,8 @@
    `animation: none` termina aplicandose a todo el mundo. */
 @media (prefers-reduced-motion: reduce) {
   .splash-logo,
-  .splash-word {
+  .splash-word,
+  .splash-spinner {
     animation: none;
   }
 }
