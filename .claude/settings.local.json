@@ -23,7 +23,15 @@
       "Bash(curl -s -o /dev/null -w \"loading-mode.js status=%{http_code}\\\\n\" http://localhost:3000/js/loading-mode.js)",
       "Bash(node --check public/js/app.js)",
       "Bash(node --check public/js/loading-mode.js)",
-      "Bash(npx tailwindcss *)"
+      "Bash(npx tailwindcss *)",
+      "Bash(git ls-tree *)",
+      "Bash(grep -E \"loading-mode|splash.ejs|head.ejs|app\\\\.js$|input.css|vercel.json|api/index.js\")",
+      "Bash(git fetch *)",
+      "Bash(git -c http.sslBackend=schannel fetch origin)",
+      "Bash(curl -s -v -L \"https://app.powerbi.com/view?r=eyJrIjoiYTRkMmRlNjgtMzgyNi00MDk3LTkwZGYtYWNjNTMyMmM5YjExIiwidCI6IjQxYzYwZGNkLTE1ZjItNDNjYi04ZTFhLTU5YTMwMzAzNzk0ZCJ9\" -o /tmp/pbi-direct.html -w \"status=%{http_code} redirects=%{num_redirects}\\\\n\")",
+      "Bash(rm -f /tmp/frametest.txt /tmp/dashpage.html)",
+      "Bash(node --check src/app.js)",
+      "Bash(node --check src/routes/dashboards.js)"
     ]
   }
 }

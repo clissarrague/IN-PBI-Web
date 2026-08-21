@@ -60,8 +60,11 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:'],
-        // Los reportes de Power BI (publish to web) se sirven desde estos hosts.
-        frameSrc: ['https://app.powerbi.com', 'https://*.powerbi.com'],
+        // 'self' habilita el paso intermedio por /dashboards/:id/frame (nuestro
+        // redirect server-side que oculta la URL real de Power BI del HTML); el
+        // navegador chequea frame-src en cada salto de un redirect, no solo en
+        // el destino final. Los otros dos son donde vive el reporte publicado.
+        frameSrc: ["'self'", 'https://app.powerbi.com', 'https://*.powerbi.com'],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"]
       }
