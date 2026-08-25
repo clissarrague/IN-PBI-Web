@@ -148,7 +148,7 @@
     mask-image: radial-gradient(circle closest-side, #000 72%, transparent 100%);
   }
   .splash-word {
-    @apply text-lg font-light lowercase;
+    @apply text-lg font-light;
     color: #ecd6bb;
     letter-spacing: 0.42em;
     /* El tracking agrega aire a la derecha: lo compensamos para que el texto

@@ -11,6 +11,7 @@ import { supabaseAdmin } from './lib/supabase.js'
 import { SupabaseSessionStore } from './lib/session-store.js'
 import { exposeUser } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
+import accountRoutes from './routes/account.js'
 import dashboardRoutes from './routes/dashboards.js'
 import adminRoutes from './routes/admin.js'
 
@@ -111,6 +112,7 @@ app.use(exposeUser)
 
 app.get('/', (req, res) => res.redirect(req.session.user ? '/dashboards' : '/login'))
 app.use(authRoutes)
+app.use('/account', accountRoutes)
 app.use('/dashboards', dashboardRoutes)
 app.use('/admin', adminRoutes)
 

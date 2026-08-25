@@ -27,6 +27,7 @@
         <p class="text-sm font-medium leading-tight text-slate-900"><%= currentUser.full_name || currentUser.email %></p>
         <p class="text-xs leading-tight text-slate-500"><%= currentUser.role === 'admin' ? 'Administrador' : 'Lector' %></p>
       </div>
+      <a href="/account/password" class="btn-ghost !px-3 !py-1.5 text-xs">Cambiar contraseña</a>
       <form method="post" action="/logout">
         <button type="submit" class="btn-ghost !px-3 !py-1.5 text-xs">Salir</button>
       </form>
