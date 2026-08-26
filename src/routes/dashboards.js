@@ -42,7 +42,7 @@ async function listAccessibleDashboards(user) {
 async function getDashboardForUser(user, dashboardId) {
   const { data: dashboard } = await supabaseAdmin
     .from('dashboards')
-    .select('id, name, description, category, embed_url, is_active')
+    .select('id, name, description, category, embed_url, is_active, status')
     .eq('id', dashboardId)
     .single()
 

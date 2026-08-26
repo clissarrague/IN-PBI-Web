@@ -71,6 +71,9 @@
     @apply h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600
            focus:ring-2 focus:ring-brand-500 focus:ring-offset-0;
   }
+  .radio {
+    @apply h-4 w-4 cursor-pointer border-slate-300 focus:ring-2 focus:ring-offset-0;
+  }
   /* Embed de Power BI. La barra inferior trae las pestañas de paginas y los
      botones de compartir (Facebook, X, LinkedIn, enlace) y pantalla completa.
 
@@ -93,6 +96,32 @@
   .embed-frame iframe {
     @apply absolute inset-x-0 top-0 w-full border-0;
     height: calc(100% + var(--pbi-bar-height));
+  }
+
+  /* Etiqueta de estado (testing/produccion): banda diagonal clasica de esquina.
+     .status-ribbon es la caja cuadrada que recorta (overflow-hidden) todo lo
+     que sobresalga de la esquina; adentro, el <span> es la franja real, mas
+     ancha que la caja y rotada 45deg, así que solo se ve el triangulo que cae
+     dentro del recorte. z-10 para quedar arriba del iframe, que es un elemento
+     reemplazado sin z-index propio. pointer-events-none para no tapar clicks
+     sobre el reporte (dentro del cuadrado que recorta, fuera de la franja
+     visible, no hay nada clickeable de todos modos). */
+  .status-ribbon {
+    @apply pointer-events-none absolute right-0 top-0 z-10 h-32 w-32 overflow-hidden;
+  }
+  .status-ribbon span {
+    @apply absolute block text-center text-xs font-semibold uppercase tracking-wide text-white shadow;
+    width: 11rem;
+    right: -2.7rem;
+    top: 1.65rem;
+    transform: rotate(45deg);
+    padding: 0.3rem 0;
+  }
+  .status-ribbon-testing span {
+    @apply bg-rose-600;
+  }
+  .status-ribbon-production span {
+    @apply bg-blue-600;
   }
 
   /* Pantalla de carga. Tapa toda la ventana y se descarta sola despues de un

@@ -11,6 +11,9 @@
   </div>
 
   <div class="card embed-frame min-h-0 flex-1 p-0">
+    <div class="status-ribbon <%= dashboard.status === 'production' ? 'status-ribbon-production' : 'status-ribbon-testing' %>">
+      <span><%= dashboard.status === 'production' ? 'Producción' : 'Testing' %></span>
+    </div>
     <iframe
       src="/dashboards/<%= dashboard.id %>/frame"
       title="<%= dashboard.name %>"

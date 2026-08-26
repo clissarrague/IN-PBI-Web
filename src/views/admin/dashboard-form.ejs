@@ -42,6 +42,25 @@
       </p>
     </div>
 
+    <div>
+      <span class="label">Estado</span>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-3 has-[:checked]:border-rose-400 has-[:checked]:bg-rose-50">
+          <input type="radio" name="status" value="testing" class="radio accent-rose-600"
+                 <%= dashboard.status !== 'production' ? 'checked' : '' %> />
+          <span class="text-sm font-medium text-slate-900">Testing</span>
+        </label>
+        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-3 has-[:checked]:border-blue-400 has-[:checked]:bg-blue-50">
+          <input type="radio" name="status" value="production" class="radio accent-blue-600"
+                 <%= dashboard.status === 'production' ? 'checked' : '' %> />
+          <span class="text-sm font-medium text-slate-900">En producción</span>
+        </label>
+      </div>
+      <p class="mt-1.5 text-xs text-slate-500">
+        Define la etiqueta de color que ven los usuarios sobre el tablero.
+      </p>
+    </div>
+
     <label class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
       <input type="checkbox" name="is_active" class="checkbox" <%= dashboard.is_active ? 'checked' : '' %> />
       <span class="text-sm">

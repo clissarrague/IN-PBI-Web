@@ -27,6 +27,11 @@ function normalizeEmbedUrl(raw) {
   return { value: url.toString() }
 }
 
+/** El radio manda 'testing' o 'production'; cualquier otra cosa cae a 'testing'. */
+function normalizeStatus(raw) {
+  return raw === 'production' ? 'production' : 'testing'
+}
+
 // ---------------------------------------------------------------------------
 // Tableros
 // ---------------------------------------------------------------------------
@@ -131,7 +136,7 @@ router.post('/permissions/matrix', async (req, res, next) => {
 router.get('/dashboards/new', (req, res) => {
   res.render('admin/dashboard-form', {
     title: 'Nuevo tablero',
-    dashboard: { name: '', description: '', category: '', embed_url: '', is_active: true },
+    dashboard: { name: '', description: '', category: '', embed_url: '', is_active: true, status: 'testing' },
     isNew: true
   })
 })
@@ -140,7 +145,7 @@ router.get('/dashboards/:id/edit', async (req, res, next) => {
   try {
     const { data: dashboard } = await supabaseAdmin
       .from('dashboards')
-      .select('id, name, description, category, embed_url, is_active')
+      .select('id, name, description, category, embed_url, is_active, status')
       .eq('id', req.params.id)
       .single()
 
@@ -182,6 +187,7 @@ router.post('/dashboards', async (req, res, next) => {
       category: String(req.body.category || '').trim() || null,
       embed_url: embed.value,
       is_active: req.body.is_active === 'on',
+      status: normalizeStatus(req.body.status),
       created_by: req.session.user.id
     })
     if (error) throw error
@@ -210,7 +216,8 @@ router.post('/dashboards/:id', async (req, res, next) => {
         description: String(req.body.description || '').trim() || null,
         category: String(req.body.category || '').trim() || null,
         embed_url: embed.value,
-        is_active: req.body.is_active === 'on'
+        is_active: req.body.is_active === 'on',
+        status: normalizeStatus(req.body.status)
       })
       .eq('id', req.params.id)
     if (error) throw error

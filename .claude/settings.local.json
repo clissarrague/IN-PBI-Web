@@ -31,7 +31,8 @@
       "Bash(curl -s -v -L \"https://app.powerbi.com/view?r=eyJrIjoiYTRkMmRlNjgtMzgyNi00MDk3LTkwZGYtYWNjNTMyMmM5YjExIiwidCI6IjQxYzYwZGNkLTE1ZjItNDNjYi04ZTFhLTU5YTMwMzAzNzk0ZCJ9\" -o /tmp/pbi-direct.html -w \"status=%{http_code} redirects=%{num_redirects}\\\\n\")",
       "Bash(rm -f /tmp/frametest.txt /tmp/dashpage.html)",
       "Bash(node --check src/app.js)",
-      "Bash(node --check src/routes/dashboards.js)"
+      "Bash(node --check src/routes/dashboards.js)",
+      "Bash(node --check src/routes/admin.js)"
     ]
   }
 }
