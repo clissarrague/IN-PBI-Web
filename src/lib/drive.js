@@ -38,11 +38,19 @@ function imageUrl(fileId, width) {
   return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w${width}`
 }
 
-/** Saca la extension del nombre, para que el titulo del demo quede legible. */
+/**
+ * Saca la extension del nombre, para que el titulo del demo quede legible.
+ *
+ * Los guiones NO se tocan: se usan a proposito como separador "Area - Nombre
+ * del tablero" en los archivos de la carpeta. Solo se normalizan guiones
+ * bajos (un workaround comun de "no puedo poner espacios en el archivo") y
+ * espacios de mas.
+ */
 function prettyName(fileName) {
   return String(fileName || '')
     .replace(/\.[a-z0-9]+$/i, '')
-    .replace(/[_-]+/g, ' ')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
