@@ -124,6 +124,44 @@
     @apply bg-blue-600;
   }
 
+  /* Misma cinta, a mitad de escala: para las tarjetas del listado, mucho mas
+     chicas que el visor de reporte. El color lo siguen dando las mismas
+     .status-ribbon-testing/production de arriba (se combinan con esta). */
+  .status-ribbon-sm {
+    @apply pointer-events-none absolute right-0 top-0 z-10 h-16 w-16 overflow-hidden;
+  }
+  .status-ribbon-sm span {
+    @apply absolute block text-center font-semibold uppercase tracking-wide text-white shadow;
+    font-size: 0.6rem;
+    width: 5.5rem;
+    right: -1.35rem;
+    top: 0.825rem;
+    transform: rotate(45deg);
+    padding: 0.15rem 0;
+  }
+  .status-ribbon-demo span {
+    @apply bg-amber-500;
+  }
+
+  /* Visor de demos: la imagen a pantalla completa sobre un fondo oscuro. */
+  .demo-viewer {
+    @apply fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8;
+    background: rgba(9, 17, 29, 0.85);
+  }
+  .demo-viewer-figure {
+    @apply flex max-h-full max-w-6xl flex-col items-center gap-3;
+  }
+  .demo-viewer-figure img {
+    @apply max-h-[80vh] w-auto max-w-full rounded-lg shadow-2xl;
+  }
+  .demo-viewer-caption {
+    @apply text-center text-sm font-medium text-slate-200;
+  }
+  .demo-viewer-close {
+    @apply absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full
+           text-2xl leading-none text-slate-200 transition hover:bg-white/10 hover:text-white;
+  }
+
   /* Pantalla de carga. Tapa toda la ventana y se descarta sola despues de un
      rato. Dos variantes en el mismo overlay, elegidas por el script inline de
      partials/head.ejs via el atributo data-loading en <html> (ver comentario

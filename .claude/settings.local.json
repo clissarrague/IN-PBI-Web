@@ -32,7 +32,15 @@
       "Bash(rm -f /tmp/frametest.txt /tmp/dashpage.html)",
       "Bash(node --check src/app.js)",
       "Bash(node --check src/routes/dashboards.js)",
-      "Bash(node --check src/routes/admin.js)"
+      "Bash(node --check src/routes/admin.js)",
+      "Bash(node --check src/lib/drive.js)",
+      "Bash(rm -f public/__preview-demos.html)",
+      "Bash(grep -n \"replace\\(/\\\\[\" public/js/app.js)",
+      "Bash(python3 -c ' *)",
+      "Bash(xxd)",
+      "Bash(grep -n \"\\\\.replace\\(/\\\\[\" public/js/app.js)",
+      "Bash(rm -f /tmp/fix_regex.py /tmp/fix_regex2.py)",
+      "Bash(grep -c \"^GOOGLE_DRIVE_FOLDER_ID=.\\\\+$\\\\|^GOOGLE_DRIVE_API_KEY=.\\\\+$\" .env)"
     ]
   }
 }

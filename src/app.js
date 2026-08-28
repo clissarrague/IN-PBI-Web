@@ -60,7 +60,9 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:'],
+        // Los demos son imagenes servidas por Drive; googleusercontent es donde
+        // termina redirigiendo el endpoint de miniaturas.
+        imgSrc: ["'self'", 'data:', 'https://drive.google.com', 'https://*.googleusercontent.com'],
         // 'self' habilita el paso intermedio por /dashboards/:id/frame (nuestro
         // redirect server-side que oculta la URL real de Power BI del HTML); el
         // navegador chequea frame-src en cada salto de un redirect, no solo en

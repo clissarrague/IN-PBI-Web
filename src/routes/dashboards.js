@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { supabaseAdmin } from '../lib/supabase.js'
+import { listDemoImages } from '../lib/drive.js'
 import { requireAuth } from '../middleware/auth.js'
 
 const router = Router()
@@ -15,7 +16,7 @@ async function listAccessibleDashboards(user) {
   if (user.role === 'admin') {
     const { data, error } = await supabaseAdmin
       .from('dashboards')
-      .select('id, name, description, category')
+      .select('id, name, description, category, status')
       .eq('is_active', true)
       .order('category', { ascending: true })
       .order('name', { ascending: true })
@@ -25,7 +26,7 @@ async function listAccessibleDashboards(user) {
 
   const { data, error } = await supabaseAdmin
     .from('dashboard_permissions')
-    .select('dashboards!inner(id, name, description, category, is_active)')
+    .select('dashboards!inner(id, name, description, category, is_active, status)')
     .eq('profile_id', user.id)
     .eq('dashboards.is_active', true)
   if (error) throw error
@@ -58,15 +59,54 @@ async function getDashboardForUser(user, dashboardId) {
   return count ? dashboard : null
 }
 
+/** Los tres tipos de tarjeta que el filtro puede prender o apagar. */
+const FILTER_KEYS = ['production', 'testing', 'demo']
+
 router.get('/', async (req, res, next) => {
   try {
-    const dashboards = await listAccessibleDashboards(req.session.user)
-    const groups = dashboards.reduce((acc, d) => {
+    // Los demos no dependen de permisos (son material de muestra) y si Drive
+    // falla vuelve [], asi que no puede romper el listado.
+    const [all, demos] = await Promise.all([
+      listAccessibleDashboards(req.session.user),
+      listDemoImages()
+    ])
+
+    // Filtro multiple via ?status=production,testing.
+    // Ojo con la diferencia entre "sin parametro" y "parametro vacio": sin
+    // parametro se ven todos, pero `?status=` (que es lo que deja el cliente al
+    // destildar todo) tiene que seguir mostrando nada al recargar, no todo.
+    const pedidos =
+      req.query.status === undefined
+        ? null
+        : String(req.query.status)
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => FILTER_KEYS.includes(s))
+    const activos = pedidos === null ? FILTER_KEYS : pedidos
+
+    // Se mandan SIEMPRE todas las tarjetas; la vista oculta las que no matchean
+    // el filtro. Asi el filtro del cliente puede mostrarlas/ocultarlas al
+    // instante sin volver a pedir nada, y sin JS el server ya las manda ocultas.
+    const groups = all.reduce((acc, d) => {
       const key = d.category?.trim() || 'General'
       ;(acc[key] ||= []).push(d)
       return acc
     }, {})
-    res.render('dashboards/index', { title: 'Mis tableros', groups, total: dashboards.length })
+
+    const visiblesTableros = all.filter((d) =>
+      activos.includes(d.status === 'production' ? 'production' : 'testing')
+    ).length
+    const visiblesDemos = activos.includes('demo') ? demos.length : 0
+
+    res.render('dashboards/index', {
+      title: 'Mis tableros',
+      groups,
+      demos,
+      activos,
+      totalVisible: visiblesTableros + visiblesDemos,
+      totalSinFiltrar: all.length + demos.length,
+      totalTableros: all.length
+    })
   } catch (err) {
     next(err)
   }
