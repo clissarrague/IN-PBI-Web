@@ -16,7 +16,7 @@
       <form method="post" action="/admin/users" class="space-y-4">
         <div>
           <label class="label" for="new-email">Email</label>
-          <input class="input" type="email" id="new-email" name="email" required placeholder="nombre@empresa.com" />
+          <input class="input" type="email" id="new-email" name="email" required placeholder="nombre@<%= company.client.emailDomain %>" />
         </div>
         <div>
           <label class="label" for="new-name">Nombre completo</label>

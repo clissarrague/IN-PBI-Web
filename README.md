@@ -40,7 +40,15 @@ Creá un proyecto en [supabase.com](https://supabase.com) y ejecutá
 `dashboards`, `dashboard_permissions`, el trigger de alta automática de perfiles, y activa
 RLS sin políticas (la `anon key` queda sin acceso a nada).
 
-### 2. Variables de entorno
+### 2. Personalizar la empresa
+
+Todo lo que identifica al cliente vive en [`company.config.js`](company.config.js):
+nombre y sigla de la empresa, logo, dominio de email, textos del login y de la barra
+superior, nombre de la cookie, paleta de colores y la pantalla de carga. Para armar el
+portal de un cliente nuevo: cloná el repo, editá ese archivo, dejá los logos en
+`public/img/` y recompilá el CSS (`npm run build:css`).
+
+### 3. Variables de entorno
 
 ```bash
 cp .env.example .env
@@ -57,7 +65,7 @@ Completá con los valores de **Project Settings › API**:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-### 3. Instalar y levantar
+### 4. Instalar y levantar
 
 ```bash
 npm install
@@ -70,7 +78,7 @@ npm run dev
 `npm run dev` compila Tailwind en watch y arranca Express con recarga. Para producción:
 `npm run build:css && npm start`.
 
-### 4. Primer administrador
+### 5. Primer administrador
 
 ```bash
 node scripts/create-admin.js admin@empresa.com "TuClaveSegura123" "Nombre Apellido"
