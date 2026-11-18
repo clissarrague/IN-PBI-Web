@@ -2,6 +2,7 @@ import ejs from 'ejs'
 import path from 'node:path'
 import fs from 'node:fs'
 import http from 'node:http'
+import company from './company.config.js'
 
 const root = process.cwd()
 const views = path.join(root, 'src', 'views')
@@ -18,6 +19,8 @@ const render = (tabs) =>
     tabs,
     currentUser: { id: 'u1', email: 'admin@pbn.com', full_name: 'Admin', role: 'admin' },
     currentPath: '/dashboards/bbbbbbbb-0000-4000-8000-000000000001',
+    company,
+    brandLogo: null,
     flashSuccess: [],
     flashError: []
   })

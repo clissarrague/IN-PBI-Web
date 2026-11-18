@@ -14,7 +14,8 @@
    API. Por eso el calculo vive en head.ejs, no aca: tiene que correr antes de
    que el browser llegue a pintar este div.
 
-   Si existe public/img/imprinting-logo.(svg|png|webp|jpg) se usa ese archivo
+   Si existe public/img/<provider.logoBasename>.(svg|png|webp|jpg) se usa ese archivo
+   (ver company.config.js)
    para la variante "brand"; el SVG de abajo es el respaldo para que la app no
    quede sin marca mientras el archivo no este.
 
@@ -28,10 +29,10 @@
 <div class="splash" data-splash aria-hidden="true">
   <div class="splash-brand text-center">
     <% if (brandLogo) { %>
-      <img class="splash-logo splash-logo-file" src="<%= brandLogo %>" alt="ImprintingNow" />
+      <img class="splash-logo splash-logo-file" src="<%= brandLogo %>" alt="<%= company.provider.name %>" />
     <% } else { %>
     <svg class="splash-logo" viewBox="6 57 188 200" xmlns="http://www.w3.org/2000/svg" role="img"
-         aria-label="ImprintingNow">
+         aria-label="<%= company.provider.name %>">
       <defs>
         <linearGradient id="splash-copper" x1="0" y1="0" x2="0.85" y2="1">
           <stop offset="0%" stop-color="#d18d55" />
@@ -65,7 +66,7 @@
     </svg>
     <% } %>
 
-    <p class="splash-word">imprintingNow</p>
+    <p class="splash-word"><%= company.provider.splashWord %></p>
   </div>
 
   <div class="splash-generic">

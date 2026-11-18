@@ -2,17 +2,18 @@
   const isHomeRoute = typeof currentPath !== 'undefined' && (currentPath === '/login' || currentPath === '/dashboards')
 %>
 <!doctype html>
-<html lang="es" class="h-full" data-home-route="<%= isHomeRoute ? '1' : '0' %>">
+<html lang="es" class="h-full" data-home-route="<%= isHomeRoute ? '1' : '0' %>"
+      style="--splash-bg: <%= company.theme.splashBackground %>; --splash-word: <%= company.theme.splashWordColor %>;">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title><%= title %> · Petroban S.R.L</title>
+  <title><%= title %> · <%= company.client.name %></title>
   <link rel="stylesheet" href="/css/app.css" />
   <!-- Sin defer a proposito: decide la variante de pantalla de carga antes
        del primer pintado. Ver comentario en el propio archivo. -->
   <script src="/js/loading-mode.js"></script>
   <script src="/js/app.js" defer></script>
-  <link rel="icon" type="image/png" href="/img/imprinting-logo.jpg" />
+  <% if (brandLogo) { %><link rel="icon" href="<%= brandLogo %>" /><% } %>
 </head>
 <body class="h-full bg-slate-100 text-slate-800 font-sans antialiased">
 <%- include('./splash') %>

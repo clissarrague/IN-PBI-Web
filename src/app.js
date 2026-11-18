@@ -14,6 +14,7 @@ import authRoutes from './routes/auth.js'
 import accountRoutes from './routes/account.js'
 import dashboardRoutes from './routes/dashboards.js'
 import adminRoutes from './routes/admin.js'
+import company from '../company.config.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const publicDir = path.join(__dirname, '..', 'public')
@@ -23,9 +24,10 @@ const isProd = process.env.NODE_ENV === 'production'
 /**
  * Logo de marca para el splash. Si en public/img hay un archivo con este nombre
  * (cualquiera de las extensiones), el splash lo usa tal cual; si no, cae al SVG
- * dibujado a mano que vive en views/partials/splash.ejs.
+ * dibujado a mano que vive en views/partials/splash.ejs. El nombre se configura
+ * en company.config.js (provider.logoBasename).
  */
-const LOGO_BASENAME = 'imprinting-logo'
+const LOGO_BASENAME = company.provider.logoBasename
 const LOGO_EXTENSIONS = ['svg', 'png', 'webp', 'jpg', 'jpeg']
 
 function findBrandLogo() {
@@ -52,6 +54,8 @@ app.locals.currentUser = null
 app.locals.currentPath = ''
 app.locals.flashSuccess = []
 app.locals.flashError = []
+// Personalizacion de la empresa (company.config.js), disponible en todas las vistas.
+app.locals.company = company
 
 app.use(
   helmet({
@@ -90,7 +94,7 @@ const SESSION_MAX_AGE = 1000 * 60 * 60 * 8 // 8 horas
 
 app.use(
   session({
-    name: 'pbn.sid',
+    name: company.app.sessionCookieName,
     secret: process.env.SESSION_SECRET || 'dev-only-secret-cambiar',
     store: new SupabaseSessionStore({ client: supabaseAdmin, ttlMs: SESSION_MAX_AGE }),
     resave: false,

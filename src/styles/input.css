@@ -173,8 +173,10 @@
     @apply fixed inset-0 z-50 flex flex-col items-center justify-center gap-7;
     /* Mismo eje y mismos tonos que el fondo del logo (muestreado del archivo:
        #35455c arriba a la derecha, #081d32 abajo a la izquierda) para que el
-       recuadro de la imagen no se recorte contra la pantalla. */
-    background: linear-gradient(225deg, #2f4058 0%, #182a41 52%, #0a1e33 100%);
+       recuadro de la imagen no se recorte contra la pantalla.
+       El valor real sale de company.config.js (theme.splashBackground), que
+       head.ejs deja como variable CSS en <html>; este es solo el respaldo. */
+    background: var(--splash-bg, linear-gradient(225deg, #2f4058 0%, #182a41 52%, #0a1e33 100%));
     transition: opacity 450ms ease;
   }
   .splash.is-leaving {
@@ -216,7 +218,7 @@
   }
   .splash-word {
     @apply text-lg font-light;
-    color: #ecd6bb;
+    color: var(--splash-word, #ecd6bb);
     letter-spacing: 0.42em;
     /* El tracking agrega aire a la derecha: lo compensamos para que el texto
        quede optimamente centrado bajo el logo. */
