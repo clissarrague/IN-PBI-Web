@@ -1,11 +1,11 @@
 {
-  "name": "pbn-bi-portal-scripts",
-  "version": "0.2.0",
+  "name": "in-pbi-web-scripts",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Scripts de administración del Portal BI (Firebase Admin)",
+  "description": "Scripts de administración de IN-PBI-Web (Firebase Admin)",
   "scripts": {
-    "crear-admin": "node crear-admin.js",
+    "crear-superadmin": "node crear-superadmin.js",
     "migrar": "node migrar-desde-supabase.js"
   },
   "dependencies": {

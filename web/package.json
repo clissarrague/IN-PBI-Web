@@ -1,9 +1,9 @@
 {
-  "name": "pbn-bi-portal-web",
-  "version": "0.2.0",
+  "name": "in-pbi-web",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Portal de tableros Power BI con permisos por usuario (Firebase)",
+  "description": "IN-PBI-Web: portal multi-cliente de tableros Power BI (Firebase)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

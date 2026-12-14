@@ -1,4 +1,5 @@
 // Conexión de los scripts con Firebase usando la cuenta de servicio (salta las reglas de Firestore).
+// db es la base de control ((default)); baseCliente(id) abre la base de un cliente (cli-<id>).
 // Con FIRESTORE_EMULATOR_HOST y FIREBASE_AUTH_EMULATOR_HOST definidos, habla con los emuladores locales.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,33 @@ if (!emulador && !cred) {
   process.exit(1)
 }
 
-const app = initializeApp(emulador ? { projectId } : { credential: applicationDefault(), projectId })
+export const emulado = Boolean(emulador)
+export const app = initializeApp(emulador ? { projectId } : { credential: applicationDefault(), projectId })
 export const auth = getAuth(app)
 export const db = getFirestore(app)
+export const baseCliente = (id) => getFirestore(app, `cli-${id}`)
+
+/** ID del proyecto: el de scripts/.env o, si falta, el de la cuenta de servicio. */
+export async function proyecto() {
+  if (projectId) return projectId
+  const fs = await import('node:fs')
+  return JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8')).project_id
+}
+
+/** Llamada autenticada a una API de Google Cloud con la cuenta de servicio. */
+export async function api(metodo, url, cuerpo) {
+  const { access_token: token } = await app.options.credential.getAccessToken()
+  const res = await fetch(url, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+  })
+  const texto = await res.text()
+  const datos = texto ? JSON.parse(texto) : {}
+  if (!res.ok) {
+    const err = new Error(`${metodo} ${url} -> ${res.status}: ${datos.error?.message || texto}`)
+    err.status = res.status
+    throw err
+  }
+  return datos
+}

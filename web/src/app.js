@@ -1,11 +1,12 @@
-// App web del Portal BI (pantallas, filtros, permisos). Recibe Firebase ya conectado desde main.js.
+// App de un cliente (pantallas, filtros, permisos). Recibe la base del cliente ya abierta desde main.js.
 // Navegación por hash (#tableros, #tablero/<id>, #admin/...), igual que TMS-Buldar Web.
-import { esc, logoMarca } from './marca.js'
+import { esc, insignia, company } from './marca.js'
 import { listarEjemplos } from './drive.js'
 
-export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir }) {
+export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfiles, tableros, salir, irConsola }) {
   const $ = (id) => document.getElementById(id)
-  const esAdmin = perfil.rol === 'admin'
+  // El superadmin entra a cualquier cliente como administrador (no tiene perfil en la base del cliente).
+  const esAdmin = superadmin || perfil.rol === 'admin'
 
   let T = null // tableros visibles (admin: todos; lector: donde figura en "lectores")
   let U = null // usuarios (solo admin)
@@ -31,7 +32,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     const c = (e && e.code) || ''
     if (c === 'permission-denied') return flash('Tu perfil no tiene permiso para hacer este cambio.', 'error')
     if (c === 'resource-exhausted') return flash('Se alcanzó el límite de uso de la base de datos.', 'error')
-    if (c === 'auth/email-already-in-use') return flash('Ese email ya tiene una cuenta. Si ya entró alguna vez al portal, aparece en la lista como «Pidió acceso»: habilitalo desde ahí.', 'error')
+    if (c === 'auth/email-already-in-use') return flash(`Ese email ya tiene una cuenta en ${company.app.name} (puede ser de otro cliente). Usá otro email.`, 'error')
     if (c === 'auth/weak-password') return flash('La contraseña es muy débil: usá al menos 8 caracteres.', 'error')
     if (c === 'auth/invalid-credential' || c === 'auth/wrong-password') return flash('La contraseña actual no es correcta.', 'error')
     if (c === 'auth/invalid-email') return flash('El email no es válido.', 'error')
@@ -80,12 +81,16 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
   function renderNav(ruta) {
     const link = (hash, texto, activo) =>
       `<a href="${hash}" class="rounded-lg px-3 py-2 font-medium ${activo ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'}">${texto}</a>`
-    const navLogo = company.client.logo || logoMarca
     $('nav').innerHTML = `
+      ${superadmin ? `
+      <div class="flex items-center justify-center gap-3 bg-slate-900 px-4 py-1.5 text-xs text-slate-200">
+        <span>Estás viendo <strong>${esc(cliente.nombre)}</strong> como superadministrador.</span>
+        <button type="button" class="rounded px-2 py-0.5 font-medium text-white ring-1 ring-white/30 hover:bg-white/10" data-consola>← Volver a la consola</button>
+      </div>` : ''}
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="#tableros" class="flex items-center gap-2.5">
-          ${navLogo ? `<img src="${esc(navLogo)}" alt="${esc(company.client.logo ? company.client.name : company.provider.name)}" class="h-9 w-9 rounded-lg object-cover">` : ''}
-          <span class="hidden text-sm font-semibold tracking-tight text-slate-900 sm:block">${esc(company.app.navTitle)} - ${esc(company.client.name)}</span>
+          ${insignia(cliente)}
+          <span class="hidden text-sm font-semibold tracking-tight text-slate-900 sm:block">${esc(company.app.navTitle)} - ${esc(cliente.nombre)}</span>
         </a>
         <nav class="flex items-center gap-1 text-sm">
           ${link('#tableros', 'Tableros', ruta[0] === 'tableros' || ruta[0] === 'tablero')}
@@ -95,7 +100,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
         <div class="flex items-center gap-3">
           <div class="hidden text-right sm:block">
             <p class="text-sm font-medium leading-tight text-slate-900">${esc(perfil.nombre || perfil.email)}</p>
-            <p class="text-xs leading-tight text-slate-500">${esAdmin ? 'Administrador' : 'Lector'}</p>
+            <p class="text-xs leading-tight text-slate-500">${superadmin ? 'Superadministrador' : esAdmin ? 'Administrador' : 'Lector'}</p>
           </div>
           ${cuentas.tieneClave() ? '<a href="#cuenta/clave" class="btn-ghost !px-3 !py-1.5 text-xs">Cambiar contraseña</a>' : ''}
           <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" data-salir>Salir</button>
@@ -227,7 +232,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
   function vGestion() {
     if (!T || !U) return cargando()
     const lista = [...T].sort(porNombre)
-    const usuarios = U.filter((u) => u.rol !== 'pendiente')
+    const usuarios = [...U]
       .sort((a, b) => (a.rol === b.rol ? a.email.localeCompare(b.email) : a.rol === 'admin' ? -1 : 1))
     return `
     <main class="mx-auto max-w-[95rem] px-4 py-10 sm:px-6 lg:px-8">
@@ -303,7 +308,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     for (const t of T) {
       const antes = new Set(t.lectores || [])
       const despues = marcados.get(t.id)
-      // Se conservan los lectores que no aparecen en la matriz (p. ej. cuentas pendientes).
+      // Se conservan los lectores que no aparecen en la matriz (p. ej. cuentas ya borradas).
       for (const uid of antes) if (!enMatriz.has(uid)) despues.add(uid)
       const add = [...despues].filter((x) => !antes.has(x)).length
       const rem = [...antes].filter((x) => !despues.has(x)).length
@@ -427,15 +432,13 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     const nTableros = (uid) => T.filter((t) => (t.lectores || []).includes(uid)).length
     const rolBadge = (u) => u.rol === 'admin'
       ? '<span class="badge bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">Admin</span>'
-      : u.rol === 'lector'
-        ? '<span class="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">Lector</span>'
-        : '<span class="badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-100">Pidió acceso</span>'
+      : '<span class="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">Lector</span>'
     return `
     <main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       ${flashHtml()}
       <div class="mb-8">
         <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Usuarios</h1>
-        <p class="mt-1 text-sm text-slate-500">Cuentas de Firebase Authentication y su acceso al portal.</p>
+        <p class="mt-1 text-sm text-slate-500">Las personas de ${esc(cliente.nombre)} con acceso al portal.</p>
       </div>
       <div class="grid gap-6 lg:grid-cols-3">
         <div class="card h-fit p-6 lg:order-2">
@@ -443,7 +446,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
           <form id="formAlta" class="space-y-4">
             <div>
               <label class="label" for="aEmail">Email</label>
-              <input class="input" type="email" id="aEmail" required placeholder="nombre@${esc(company.client.emailDomain)}">
+              <input class="input" type="email" id="aEmail" required placeholder="nombre@${esc(company.app.emailDomain)}">
             </div>
             <div>
               <label class="label" for="aNombre">Nombre completo</label>
@@ -486,7 +489,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
                 </td>
                 <td class="px-5 py-4">
                   ${rolBadge(u)}
-                  ${!u.activo && u.rol !== 'pendiente' ? '<span class="badge ml-1 bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-100">Inactivo</span>' : ''}
+                  ${!u.activo ? '<span class="badge ml-1 bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-100">Inactivo</span>' : ''}
                 </td>
                 <td class="px-5 py-4 text-slate-500">${u.rol === 'admin' ? 'todos' : nTableros(u.id)}</td>
                 <td class="px-5 py-4">
@@ -503,10 +506,9 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
                     <select class="input !w-auto !py-1.5 text-xs" name="rol" ${yo ? 'disabled' : ''}>
                       <option value="lector" ${u.rol === 'lector' ? 'selected' : ''}>Lector</option>
                       <option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option>
-                      ${u.rol === 'pendiente' ? '<option value="pendiente" selected>Sin acceso</option>' : ''}
                     </select>
                     <label class="flex items-center gap-2 text-xs text-slate-600">
-                      <input type="checkbox" name="activo" class="checkbox !h-3.5 !w-3.5" ${u.activo || u.rol === 'pendiente' ? 'checked' : ''} ${yo ? 'disabled' : ''}>
+                      <input type="checkbox" name="activo" class="checkbox !h-3.5 !w-3.5" ${u.activo ? 'checked' : ''} ${yo ? 'disabled' : ''}>
                       Activo
                     </label>
                     <button type="submit" class="btn-ghost !px-3 !py-1.5 text-xs">Guardar</button>
@@ -539,10 +541,10 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     if (!u) return
     const yo = uid === perfil.uid
     // Uno mismo no puede quitarse el rol de admin ni desactivarse (las reglas también lo impiden).
-    const rol = yo ? 'admin' : form.rol.value
-    // "Sin acceso" siempre queda inactivo; para habilitar a quien pidió acceso alcanza con elegirle un rol.
-    const activo = yo ? true : rol !== 'pendiente' && form.activo.checked
-    await perfiles.guardar(uid, { nombre: form.nombre.value.trim(), email: u.email, rol, activo, creado: u.creado || new Date().toISOString() })
+    const rol = yo ? 'admin' : form.rol.value === 'admin' ? 'admin' : 'lector'
+    const activo = yo ? true : form.activo.checked
+    const datos = { nombre: form.nombre.value.trim(), email: u.email, rol, activo, creado: u.creado || new Date().toISOString() }
+    await perfiles.guardar(uid, datos, { cuenta: !yo })
     flash('Usuario actualizado.')
     render()
   }
@@ -568,9 +570,9 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
         Esta cuenta es <strong>administradora</strong>: ve todos los tableros activos sin importar lo que marques acá.
         Los permisos igual se guardan, y aplican si más adelante pasa a ser lector.
       </div>` : ''}
-      ${u.rol === 'pendiente' || !u.activo ? `
+      ${!u.activo ? `
       <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        Esta cuenta todavía no tiene acceso al portal. Los permisos se guardan y aplican cuando la habilites en Usuarios.
+        Esta cuenta está inactiva. Los permisos se guardan y aplican cuando la vuelvas a activar en Usuarios.
       </div>` : ''}
       <form id="formPermisos" data-uid="${esc(uid)}" class="space-y-6">
         ${!lista.length ? `<div class="card px-6 py-12 text-center text-sm text-slate-500">No hay tableros cargados todavía. <a href="#admin/tablero/nuevo" class="font-medium text-brand-600 hover:underline">Creá el primero</a>.</div>` : ''}
@@ -676,7 +678,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     else html = noDisponible('No encontrado', 'La página que buscás no existe.')
     if (mio !== turno) return // llegó otra navegación mientras se cargaba esta
     $('view').innerHTML = html
-    document.title = `${company.app.navTitle} · ${company.client.name}`
+    document.title = `${cliente.nombre} · ${company.app.name}`
   }
 
   // Los datos llegan en vivo. Solo se redibuja sola la vista de lectura (Mis tableros) o una vista que
@@ -703,6 +705,7 @@ export function iniciarApp({ perfil, cuentas, perfiles, tableros, company, salir
     const el = e.target.closest('button, [data-ejemplo]')
     if (!el) return
     if (el.matches('[data-salir]')) return salir()
+    if (el.matches('[data-consola]')) return irConsola()
 
     if (el.matches('[data-todos]')) {
       const boxes = document.querySelectorAll(`${el.dataset.todos} input[type="checkbox"]`)

@@ -1,40 +1,100 @@
 rules_version = '2';
 
-// Reglas de seguridad del Portal BI.
-// Reemplazan los chequeos que antes hacía el servidor Express: la app web habla directo con Firestore
-// y TODO el control de acceso vive acá (se evalúa en cada lectura y escritura).
+// Reglas de seguridad de IN-PBI-Web (multi-cliente).
 //
-// Perfiles (usuarios/{uid}, campo "rol"):
-//   admin     ve y administra todo (tableros, usuarios, permisos).
-//   lector    ve solo los tableros activos en los que figura en "lectores".
-//   pendiente se registró solo (p. ej. con Google) y no tiene acceso hasta que un admin lo habilite.
-// Campo "activo": false corta el acceso al instante, sin borrar la cuenta ni sus permisos.
+// Un solo proyecto de Firebase con varias bases Firestore:
+//   (default)       base de CONTROL: la lista de clientes y a qué cliente pertenece cada cuenta.
+//   cli-<cliente>   una base por CLIENTE: sus usuarios, tableros y permisos. Nada se comparte entre clientes.
+//
+// Este mismo archivo se publica en todas las bases (scripts/publicar-reglas.js). Cada bloque solo se
+// habilita en el tipo de base que corresponde, y las reglas de una base nunca pueden leer otra base:
+// un usuario de un cliente no tiene perfil en la base de otro cliente, así que ahí no lee nada.
+//
+// Superadministrador: cuenta con el claim "superadmin" (lo asigna scripts/crear-superadmin.js). Administra
+// la consola de clientes y entra a cualquier cliente como administrador.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function perfil() {
-      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    function logueado() { return request.auth != null; }
+    function superadmin() { return logueado() && request.auth.token.superadmin == true; }
+    function esControl() { return database == '(default)'; }
+
+    // =====================================================================================
+    // BASE DE CONTROL: (default)
+    // =====================================================================================
+    function tieneCuenta() { return exists(/databases/$(database)/documents/cuentas/$(request.auth.uid)); }
+    function miCuenta() { return get(/databases/$(database)/documents/cuentas/$(request.auth.uid)).data; }
+    // Administrador activo del cliente (puede asociar cuentas nuevas a SU cliente).
+    function adminDe(cliente) {
+      return logueado() && tieneCuenta()
+        && miCuenta().cliente == cliente && miCuenta().rol == 'admin' && miCuenta().activo == true;
     }
+
+    // Clientes: los da de alta el superadmin desde la consola. Cada usuario lee solo el suyo (para su marca).
+    match /clientes/{id} {
+      allow read: if esControl()
+        && (superadmin() || (logueado() && tieneCuenta() && miCuenta().cliente == id));
+      allow create, update: if esControl() && superadmin()
+        && id.matches('^[a-z][a-z0-9-]{1,29}$')
+        && request.resource.data.keys().hasOnly(['nombre', 'sigla', 'color', 'logo', 'activo', 'baseDatos', 'baseLista', 'creado', 'actualizado'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+        && request.resource.data.sigla is string && request.resource.data.sigla.size() <= 4
+        && request.resource.data.color is string && request.resource.data.color.matches('^#[0-9a-fA-F]{6}$')
+        && request.resource.data.logo is string && request.resource.data.logo.size() < 300000
+        && request.resource.data.activo is bool
+        && request.resource.data.baseDatos == 'cli-' + id
+        // "baseLista" lo marca scripts/alta-cliente.js al crear la base; desde la web no se puede cambiar.
+        && request.resource.data.baseLista == (resource == null ? false : resource.data.baseLista);
+      allow delete: if esControl() && superadmin();
+    }
+
+    // Cuentas: a qué cliente pertenece cada usuario (uid). Sirve para saber qué base abrir al ingresar.
+    // El rol que importa para los datos es el de la base del cliente; acá se copia para saber quién
+    // puede asociar cuentas nuevas a ese cliente.
+    match /cuentas/{uid} {
+      allow read: if esControl() && logueado()
+        && (request.auth.uid == uid || superadmin() || adminDe(resource.data.cliente));
+      allow create: if esControl() && cuentaValida()
+        && (superadmin() || adminDe(request.resource.data.cliente));
+      allow update: if esControl() && cuentaValida()
+        && (superadmin()
+            || (adminDe(resource.data.cliente) && request.resource.data.cliente == resource.data.cliente
+                && uid != request.auth.uid));
+      allow delete: if esControl()
+        && (superadmin() || (adminDe(resource.data.cliente) && uid != request.auth.uid));
+
+      function cuentaValida() {
+        return request.resource.data.keys().hasOnly(['cliente', 'email', 'rol', 'activo'])
+          && request.resource.data.cliente is string
+          && request.resource.data.email is string
+          && request.resource.data.rol in ['admin', 'lector']
+          && request.resource.data.activo is bool;
+      }
+    }
+
+    // =====================================================================================
+    // BASE DE CADA CLIENTE: cli-<cliente>
+    // =====================================================================================
+    // Perfiles (usuarios/{uid}, campo "rol"):
+    //   admin   ve y administra todo el cliente (tableros, usuarios, permisos).
+    //   lector  ve solo los tableros activos en los que figura en "lectores".
+    // Campo "activo": false corta el acceso al instante, sin borrar la cuenta ni sus permisos.
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     function tieneAcceso() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
-        && perfil().rol in ['admin', 'lector']
-        && perfil().activo == true;
+      return !esControl() && (superadmin()
+        || (logueado()
+            && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+            && perfil().rol in ['admin', 'lector']
+            && perfil().activo == true));
     }
-    function esAdmin() { return tieneAcceso() && perfil().rol == 'admin'; }
+    function esAdmin() { return tieneAcceso() && (superadmin() || perfil().rol == 'admin'); }
     function esLectorDe(t) { return tieneAcceso() && request.auth.uid in t.lectores; }
 
     // Perfiles: cada uno lee el suyo; solo un administrador da de alta, cambia roles o borra.
-    // La primera vez que alguien entra sin perfil (p. ej. con Google) se registra solo como "pendiente".
     match /usuarios/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || esAdmin());
-      allow create: if (esAdmin() && perfilValido())
-        || (request.auth != null && request.auth.uid == uid
-            && request.resource.data.keys().hasOnly(['nombre', 'email', 'rol', 'activo', 'creado'])
-            && request.resource.data.rol == 'pendiente'
-            && request.resource.data.activo == false
-            && request.resource.data.email == request.auth.token.email);
-      // Un admin no puede quitarse a sí mismo el rol de admin ni desactivarse (quedaría el portal sin admin).
+      allow read: if !esControl() && logueado() && (request.auth.uid == uid || esAdmin());
+      allow create: if esAdmin() && perfilValido();
+      // Un admin no puede quitarse a sí mismo el rol de admin ni desactivarse.
       allow update: if esAdmin() && perfilValido()
         && (uid != request.auth.uid
             || (request.resource.data.rol == 'admin' && request.resource.data.activo == true));
@@ -42,7 +102,7 @@ service cloud.firestore {
 
       function perfilValido() {
         return request.resource.data.keys().hasOnly(['nombre', 'email', 'rol', 'activo', 'creado'])
-          && request.resource.data.rol in ['admin', 'lector', 'pendiente']
+          && request.resource.data.rol in ['admin', 'lector']
           && request.resource.data.activo is bool
           && request.resource.data.email is string;
       }

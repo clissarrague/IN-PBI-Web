@@ -1,13 +1,15 @@
 /**
- * Migra los datos del portal anterior (Supabase) a Firebase. Se corre una sola vez, desde tu PC:
+ * Migra los datos de un portal anterior (un proyecto Supabase por cliente) a la base de ese cliente en
+ * IN-PBI-Web. Se corre una vez por cliente, desde tu PC, después de darlo de alta (consola + alta-cliente.js):
  *
  *   cd scripts
  *   npm install
- *   node migrar-desde-supabase.js --dry-run     # muestra qué haría, sin escribir nada
- *   node migrar-desde-supabase.js               # migra
+ *   node migrar-desde-supabase.js --cliente petroban --dry-run   # muestra qué haría, sin escribir nada
+ *   node migrar-desde-supabase.js --cliente petroban             # migra
  *
- * Qué copia:
- *   profiles               -> Authentication (mismo uid) + usuarios/{uid}  (role viewer -> rol "lector")
+ * Qué copia (a la base cli-<cliente>, salvo las cuentas que van a la base de control):
+ *   profiles               -> Authentication (mismo uid) + usuarios/{uid} + cuentas/{uid} en control
+ *                             (role viewer -> rol "lector")
  *   dashboards             -> tableros/{id}   (status production -> estado "produccion")
  *   dashboards.embed_url   -> tableros/{id}/privado/embed
  *   dashboard_permissions  -> tableros/{id}.lectores  (lista de uids)
@@ -95,8 +97,9 @@ export function transformar({ profiles, dashboards, permisos }) {
   return { usuarios, tableros }
 }
 
-/** Crea las cuentas en Authentication (conservando el uid) y escribe Firestore. */
-export async function escribirFirebase({ usuarios, tableros }, claves, { auth, db }) {
+/** Crea las cuentas en Authentication (conservando el uid) y escribe Firestore.
+ *  db = base de control; base = base del cliente (cli-<cliente>). */
+export async function escribirFirebase({ usuarios, tableros }, claves, { auth, db, base, cliente }) {
   const resumen = { cuentasNuevas: 0, cuentasExistentes: 0, conClave: 0, sinClave: 0, errores: [] }
 
   // 1. Cuentas. Las que traen hash se importan en lotes (bcrypt); las demás se crean sin contraseña.
@@ -132,19 +135,35 @@ export async function escribirFirebase({ usuarios, tableros }, claves, { auth, d
   }
   resumen.cuentasNuevas = resumen.conClave + resumen.sinClave
 
-  // 2. Firestore, en lotes de hasta 400 escrituras.
-  const escrituras = [
-    ...usuarios.map((u) => [db.collection('usuarios').doc(u.uid), u.datos]),
-    ...tableros.flatMap((t) => [
-      [db.collection('tableros').doc(t.id), t.datos],
-      [db.collection('tableros').doc(t.id).collection('privado').doc('embed'), { url: t.url }]
-    ])
-  ]
-  for (let i = 0; i < escrituras.length; i += 400) {
-    const b = db.batch()
-    escrituras.slice(i, i + 400).forEach(([ref, datos]) => b.set(ref, datos))
-    await b.commit()
+  // 2. Cuentas en la base de control: a qué cliente pertenece cada uid. Si un uid ya está asociado a
+  //    OTRO cliente, no se lo pisa (cada usuario pertenece a un solo cliente).
+  const ocupados = new Set()
+  for (let i = 0; i < usuarios.length; i += 100) {
+    const refs = usuarios.slice(i, i + 100).map((u) => db.collection('cuentas').doc(u.uid))
+    const docs = await db.getAll(...refs)
+    docs.forEach((d) => { if (d.exists && d.data().cliente !== cliente) ocupados.add(d.id) })
   }
+  usuarios.filter((u) => ocupados.has(u.uid)).forEach((u) =>
+    resumen.errores.push(`${u.datos.email}: ya pertenece a otro cliente; no se migró su perfil`))
+  const propios = usuarios.filter((u) => !ocupados.has(u.uid))
+
+  // 3. Firestore, en lotes de hasta 400 escrituras por base.
+  const escribir = async (bd, escrituras) => {
+    for (let i = 0; i < escrituras.length; i += 400) {
+      const b = bd.batch()
+      escrituras.slice(i, i + 400).forEach(([ref, datos]) => b.set(ref, datos))
+      await b.commit()
+    }
+  }
+  await escribir(db, propios.map((u) => [db.collection('cuentas').doc(u.uid),
+    { cliente, email: u.datos.email, rol: u.datos.rol, activo: u.datos.activo }]))
+  await escribir(base, [
+    ...propios.map((u) => [base.collection('usuarios').doc(u.uid), u.datos]),
+    ...tableros.flatMap((t) => [
+      [base.collection('tableros').doc(t.id), { ...t.datos, lectores: t.datos.lectores.filter((x) => !ocupados.has(x)) }],
+      [base.collection('tableros').doc(t.id).collection('privado').doc('embed'), { url: t.url }]
+    ])
+  ])
   return resumen
 }
 
@@ -153,14 +172,27 @@ export async function escribirFirebase({ usuarios, tableros }, claves, { auth, d
 // ---------------------------------------------------------------------------
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const dryRun = process.argv.includes('--dry-run')
-  const { auth, db } = await import('./firebase-admin.js')
+  const i = process.argv.indexOf('--cliente')
+  const cliente = i > 0 ? process.argv[i + 1] : ''
+  if (!cliente) {
+    console.error('Uso: node migrar-desde-supabase.js --cliente <identificador> [--dry-run]')
+    process.exit(1)
+  }
+  const { auth, db, baseCliente } = await import('./firebase-admin.js')
+  const ficha = (await db.collection('clientes').doc(cliente).get()).data()
+  if (!ficha || !ficha.baseLista) {
+    console.error(`\n  El cliente «${cliente}» no existe o todavía no tiene base. Primero: node alta-cliente.js ${cliente}\n`)
+    process.exit(1)
+  }
+  const base = baseCliente(cliente)
 
   const origen = await leerSupabase()
   const claves = leerClaves()
   const destino = transformar(origen)
   const nPermisos = destino.tableros.reduce((n, t) => n + t.datos.lectores.length, 0)
 
-  console.log(`\n  Supabase: ${origen.profiles.length} usuarios, ${origen.dashboards.length} tableros, ${origen.permisos.length} permisos.`)
+  console.log(`\n  Destino: ${ficha.nombre} (base ${ficha.baseDatos})`)
+  console.log(`  Supabase: ${origen.profiles.length} usuarios, ${origen.dashboards.length} tableros, ${origen.permisos.length} permisos.`)
   console.log(`  Contraseñas: ${claves.size ? `${claves.size} hashes en usuarios-supabase.json` : 'sin usuarios-supabase.json (cada uno usará «Olvidé mi contraseña»)'}`)
   for (const u of destino.usuarios) console.log(`    usuario  ${u.datos.email.padEnd(36)} ${u.datos.rol}${u.datos.activo ? '' : ' (inactivo)'}${claves.has(u.uid) ? '' : ' · sin contraseña'}`)
   for (const t of destino.tableros) console.log(`    tablero  ${t.datos.nombre.padEnd(36)} ${t.datos.estado}${t.datos.activo ? '' : ' (inactivo)'} · ${t.datos.lectores.length} lector(es)`)
@@ -170,7 +202,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     process.exit(0)
   }
 
-  const r = await escribirFirebase(destino, claves, { auth, db })
+  const r = await escribirFirebase(destino, claves, { auth, db, base, cliente })
   console.log(`\n  Listo. Cuentas nuevas: ${r.cuentasNuevas} (${r.conClave} con su contraseña, ${r.sinClave} sin contraseña), ya existentes: ${r.cuentasExistentes}.`)
   console.log(`  Firestore: ${destino.usuarios.length} perfiles, ${destino.tableros.length} tableros, ${nPermisos} permisos.`)
   if (r.errores.length) {
