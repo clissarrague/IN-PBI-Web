@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal de tableros</title>
+</head>
+<body class="h-full bg-slate-100 font-sans text-slate-800 antialiased">
+
+<!-- Pantalla de carga de marca: se ve mientras se verifica la sesión y se descarta sola (src/marca.js). -->
+<div class="splash" id="splash" aria-hidden="true"></div>
+
+<!-- Ingreso -->
+<main class="flex min-h-full items-center justify-center px-4 py-12" id="acceso" hidden>
+  <div class="w-full max-w-sm">
+    <div class="mb-8 text-center">
+      <div id="lMarca"></div>
+      <h1 class="text-2xl font-semibold tracking-tight text-slate-900" id="lTitulo">Portal de tableros</h1>
+      <p class="mt-1 text-sm text-slate-500" id="lSubtitulo"></p>
+    </div>
+
+    <div class="card p-6">
+      <p class="mb-6 rounded-lg border px-4 py-3 text-sm" id="lMsg" role="alert" hidden></p>
+      <p class="text-center text-sm text-slate-500" id="lCargando">Verificando sesión…</p>
+      <form class="space-y-4" id="lForm" hidden>
+        <div>
+          <label class="label" for="lEmail">Email</label>
+          <input class="input" type="email" id="lEmail" required autocomplete="username">
+        </div>
+        <div>
+          <label class="label" for="lClave">Contraseña</label>
+          <input class="input" type="password" id="lClave" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <button class="btn-primary w-full" id="lBtn" type="submit">Ingresar</button>
+        <button class="btn-ghost w-full" id="lGoogle" type="button">Ingresar con Google</button>
+        <button class="block w-full text-center text-xs font-medium text-slate-500 hover:text-slate-900" id="lOlvide" type="button">Olvidé mi contraseña</button>
+      </form>
+    </div>
+
+    <p class="mt-6 text-center text-xs text-slate-400">¿No tenés acceso? Pedíselo al administrador del portal.</p>
+  </div>
+</main>
+
+<!-- App: barra superior + vista actual (src/app.js) -->
+<div id="app" hidden>
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur" id="nav"></header>
+  <div id="view"></div>
+</div>
+
+<!-- Visor de imágenes de ejemplo -->
+<div class="demo-viewer hidden" id="visor" role="dialog" aria-modal="true" aria-label="Vista del ejemplo">
+  <button type="button" class="demo-viewer-close" id="visorCerrar" aria-label="Cerrar">&times;</button>
+  <figure class="demo-viewer-figure">
+    <img id="visorImg" src="" alt="">
+    <figcaption class="demo-viewer-caption" id="visorTxt"></figcaption>
+  </figure>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "pbn-bi-portal-scripts",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Scripts de administración del Portal BI (Firebase Admin)",
+  "scripts": {
+    "crear-admin": "node crear-admin.js",
+    "migrar": "node migrar-desde-supabase.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "dotenv": "^16.4.5",
+    "firebase-admin": "^13.0.1"
+  }
+}
