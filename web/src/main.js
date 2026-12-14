@@ -8,6 +8,7 @@ import { login, cuentas, control, abrirCliente } from './firebase.js'
 import { aplicarMarca, aplicarColor, quitarSplash, company } from './marca.js'
 import { iniciarApp } from './app.js'
 import { iniciarConsola } from './consola.js'
+import { instalarMenu } from './menu.js'
 
 const $ = (id) => document.getElementById(id)
 const CLAVE_CLIENTE = 'inpbi.cliente' // cliente que el superadmin eligió en la consola (por pestaña)
@@ -15,6 +16,7 @@ let iniciada = false
 const suscripciones = []
 
 aplicarMarca()
+instalarMenu()
 
 function mostrar(pantalla) {
   $('acceso').hidden = pantalla !== 'acceso'

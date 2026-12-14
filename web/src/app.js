@@ -2,6 +2,7 @@
 // Navegación por hash (#tableros, #tablero/<id>, #admin/...), igual que TMS-Buldar Web.
 import { esc, insignia, company } from './marca.js'
 import { listarEjemplos } from './drive.js'
+import { menuUsuario } from './menu.js'
 
 export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfiles, tableros, salir, irConsola }) {
   const $ = (id) => document.getElementById(id)
@@ -97,14 +98,11 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
           ${esAdmin ? link('#admin/tableros', 'Gestión', ruta[0] === 'admin' && ruta[1] !== 'usuarios') : ''}
           ${esAdmin ? link('#admin/usuarios', 'Usuarios', ruta[0] === 'admin' && ruta[1] === 'usuarios') : ''}
         </nav>
-        <div class="flex items-center gap-3">
-          <div class="hidden text-right sm:block">
-            <p class="text-sm font-medium leading-tight text-slate-900">${esc(perfil.nombre || perfil.email)}</p>
-            <p class="text-xs leading-tight text-slate-500">${superadmin ? 'Superadministrador' : esAdmin ? 'Administrador' : 'Lector'}</p>
-          </div>
-          ${cuentas.tieneClave() ? '<a href="#cuenta/clave" class="btn-ghost !px-3 !py-1.5 text-xs">Cambiar contraseña</a>' : ''}
-          <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" data-salir>Salir</button>
-        </div>
+        ${menuUsuario({
+          nombre: perfil.nombre || perfil.email, email: perfil.email,
+          rol: superadmin ? 'Superadministrador' : esAdmin ? 'Administrador' : 'Lector',
+          clave: cuentas.tieneClave()
+        })}
       </div>`
   }
 

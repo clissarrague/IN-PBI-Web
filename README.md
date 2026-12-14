@@ -8,7 +8,9 @@ JavaScript) que habla directo con **Firebase Authentication** y **Firestore**, c
 | Carpeta | Contenido |
 |---|---|
 | [`web/`](web/) | App web: consola de clientes, login, tableros, gestión, usuarios, permisos |
+| [`functions/`](functions/) | Cloud Function `crearBaseCliente`: crea la base de un cliente al guardarlo en la consola |
 | [`scripts/`](scripts/) | Scripts con Firebase Admin: superadmin, alta de base por cliente, reglas, migración |
+| [`publicar.cmd`](publicar.cmd) | Doble clic en Windows: publica reglas, funciones y web |
 | [`firestore.rules`](firestore.rules) | Reglas de seguridad (el control de acceso vive acá) |
 | [`firebase.json`](firebase.json) | Hosting (con cabeceras de seguridad), reglas y emuladores |
 
@@ -112,17 +114,25 @@ npm install
 cp .env.example .env     # FIREBASE_PROJECT_ID=in-pbi-web y la ruta a service-account.json
 ```
 
-### 4. Publicar reglas y app
+### 4. Publicar reglas, funciones y app
 
-Desde la raíz del repo, con `npm install -g firebase-tools` y `firebase login`:
+Con `npm install -g firebase-tools` y `firebase login` hechos una vez, doble clic en
+[`publicar.cmd`](publicar.cmd) (o, desde la raíz del repo):
 
 ```bash
-firebase deploy --only firestore:rules
+npm --prefix functions install
 ```
 
 ```bash
-npm --prefix web run build && firebase deploy --only hosting
+npm --prefix web install && npm --prefix web run build
 ```
+
+```bash
+firebase deploy --only firestore:rules,functions,hosting
+```
+
+La primera vez que se publican las funciones, Firebase activa sus APIs y puede preguntar cuántos días
+guardar las imágenes de las funciones: aceptar el valor que propone.
 
 ### 5. Superadministrador
 
@@ -135,29 +145,39 @@ Para quitarle el permiso a alguien: `node scripts/crear-superadmin.js email@x.co
 ### 6. Dar de alta un cliente
 
 1. Entrar al portal como superadmin → **+ Nuevo cliente** → nombre, identificador (por ejemplo
-   `petroban`; no se puede cambiar después), sigla, color y logo → Guardar.
-2. Crear su base de datos y publicarle las reglas:
-
-   ```bash
-   node scripts/alta-cliente.js petroban
-   ```
-
-   Crea la base `cli-petroban` en `southamerica-east1` (cambiable con `--ubicacion`), le publica
-   `firestore.rules` y habilita el botón **Entrar** en la consola. Se puede correr de nuevo sin
-   problema. También puede registrar el cliente si no existe: `--nombre "Petroban S.R.L" --sigla PBN --color "#0f766e"`.
+   `petroban`; no se puede cambiar después), sigla, color y logo → **Crear cliente**.
+2. Al guardar, la Cloud Function `crearBaseCliente` crea su base `cli-petroban` (en la misma ubicación
+   que la base de control), le publica las mismas reglas y habilita **Entrar**. Tarda alrededor de un
+   minuto; la consola muestra el avance. Si falla, el cliente queda con **Crear base de datos** /
+   **Reintentar** y el motivo.
 3. **Entrar →** y crear el primer admin del cliente en *Usuarios*. Desde ahí, ese admin gestiona
    su portal solo.
 
-La base se crea con un script (y no desde la consola web) porque crear bases de Firestore requiere
-la cuenta de servicio, que nunca debe viajar al navegador.
+La función corre del lado del servidor (la cuenta de servicio nunca viaja al navegador) y solo la puede
+usar el superadmin. Usa la cuenta de servicio por defecto de las funciones, que en un proyecto nuevo
+tiene el rol *Editor*; si se le quitó, la consola lo avisa.
+
+Alternativa sin la función, desde la PC: `node scripts/alta-cliente.js petroban` hace lo mismo
+(acepta `--ubicacion` y, si el cliente no existe, `--nombre`, `--sigla`, `--color`).
 
 ### 7. Cuando cambian las reglas
 
-`firebase deploy --only firestore:rules` publica solo en la base de control. Para publicar en todas:
+`firebase deploy --only firestore:rules` publica solo en la base de control. Para publicar en todas
+(`publicar.cmd` lo hace solo si existe `scripts/service-account.json`):
 
 ```bash
 node scripts/publicar-reglas.js
 ```
+
+## Versiones
+
+Igual que TMS-Buldar Web: el número de versión (1.01, 1.02, …) está en [`web/VERSION`](web/VERSION) y
+sube 0.01 con cada cambio. Se ve debajo del nombre del usuario y en su menú, junto a la fecha de
+compilación. **Actualizar versión** (en ese menú) recarga la app salteando lo que guardó el navegador
+(como Ctrl+F5), para ver enseguida la versión recién publicada.
+
+Para actualizar: GitHub Desktop → **Fetch origin** → **Pull origin** en `C:\IN-PBI-Web`, y doble clic en
+`publicar.cmd`.
 
 ## Migrar los datos de Petroban desde Supabase
 
@@ -214,7 +234,8 @@ firebase emulators:exec --project demo-in-pbi-web --only firestore "npm --prefix
 
 Para usar la app contra los emuladores: `VITE_USE_EMULATORS=true` y
 `VITE_FIREBASE_PROJECT_ID=demo-in-pbi-web` en `web/.env`, y
-`firebase emulators:start --project demo-in-pbi-web --only auth,firestore`. Los scripts usan los
+`firebase emulators:start --project demo-in-pbi-web --only auth,firestore,functions` (antes,
+`npm --prefix functions install`). Los scripts usan los
 emuladores si están definidas `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` y
 `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` (en ese modo `alta-cliente.js` no crea bases: el
 emulador las crea solas).
@@ -228,13 +249,17 @@ web/
   index.html                 pantalla de carga, login y contenedor de la app
   company.config.js          marca del proveedor y textos generales
   src/main.js                login, cuenta → cliente, corte de sesión
+  VERSION                    número de versión (1.01, 1.02, ...)
   src/consola.js             consola de clientes (superadmin)
+  src/menu.js                menú del usuario: Cambiar contraseña, Actualizar versión, Cerrar sesión
   src/app.js                 pantallas de un cliente (#tableros, #tablero/<id>, #admin/...)
   src/firebase.js            conexión, base de control y base de cada cliente
   src/marca.js               logo, colores por cliente y pantalla de carga
   src/drive.js               ejemplos desde Google Drive
   src/styles.css             Tailwind + componentes
   test/reglas.test.js        pruebas de firestore.rules
+functions/
+  index.js                   crearBaseCliente: crea la base de un cliente y le publica las reglas
 scripts/
   crear-superadmin.js        dar o quitar el permiso de superadmin
   alta-cliente.js            crear la base de un cliente y publicarle las reglas

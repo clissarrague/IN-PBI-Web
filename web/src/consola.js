@@ -1,12 +1,19 @@
 // Consola de Clientes: solo para el superadministrador. Alta y edición de clientes (nombre, sigla, color,
-// logo, activo) y acceso a cada uno. La base Firestore de un cliente nuevo la crea scripts/alta-cliente.js.
+// logo, activo) y acceso a cada uno. Al guardar un cliente sin base, la Cloud Function crearBaseCliente
+// (functions/index.js) crea su base Firestore y le publica las reglas; si falla, se puede reintentar desde acá
+// o correr scripts/alta-cliente.js en la PC.
 import { esc, insignia, logoMarca, aplicarColor, company } from './marca.js'
+import { menuUsuario } from './menu.js'
 
 export function iniciarConsola({ usuario, control, salir, entrar }) {
   const $ = (id) => document.getElementById(id)
   let C = null
   let flashMsg = null
   let logoNuevo = null // data URL del logo elegido en el formulario (o '' para quitarlo)
+  const creando = new Set() // clientes cuya base se está creando
+  const errorBase = {} // id -> último error al crear la base
+  const listas = new Set() // bases creadas en esta sesión (por si la respuesta llega antes que el cambio del documento)
+  const conBase = (c) => c.baseLista === true || listas.has(c.id)
 
   const flash = (texto, tipo = 'ok') => { flashMsg = { texto, tipo } }
   const flashHtml = () => {
@@ -33,23 +40,58 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
           ${logoMarca ? `<img src="${esc(logoMarca)}" alt="${esc(company.provider.name)}" class="h-9 w-9 rounded-lg object-cover">` : ''}
           <span class="text-sm font-semibold tracking-tight text-slate-900">${esc(company.app.name)} · Consola de clientes</span>
         </a>
-        <div class="flex items-center gap-3">
-          <div class="hidden text-right sm:block">
-            <p class="text-sm font-medium leading-tight text-slate-900">${esc(usuario.displayName || usuario.email)}</p>
-            <p class="text-xs leading-tight text-slate-500">Superadministrador</p>
-          </div>
-          <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" data-salir>Salir</button>
-        </div>
+        ${menuUsuario({ nombre: usuario.displayName || usuario.email, email: usuario.email, rol: 'Superadministrador' })}
       </div>`
   }
 
-  const avisoBase = (c) => `
+  const spinner = '<svg class="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/><path d="M22 12a10 10 0 00-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'
+
+  const avisoBase = (c) => creando.has(c.id) ? `
+    <div class="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" data-creando>
+      ${spinner}
+      <div>
+        <p class="font-medium">Creando la base de datos <code>${esc(c.baseDatos)}</code>…</p>
+        <p class="mt-1 text-xs">Tarda alrededor de un minuto. Cuando termine se habilita el botón «Entrar».</p>
+      </div>
+    </div>` : `
     <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
       <p class="font-medium">Falta crear la base de datos de este cliente.</p>
-      <p class="mt-1">Desde la carpeta del repo, en tu PC (con la cuenta de servicio configurada en <code>scripts/.env</code>):</p>
-      <pre class="mt-2 overflow-x-auto rounded bg-white/70 px-3 py-2 font-mono text-xs text-slate-800">${esc(comando(c.id))}</pre>
-      <p class="mt-1 text-xs">Crea la base <code>${esc(c.baseDatos)}</code>, le publica las reglas de seguridad y habilita el botón «Entrar».</p>
+      ${errorBase[c.id] ? `<p class="mt-1 text-rose-700">${esc(errorBase[c.id])}</p>` : ''}
+      <button type="button" class="btn-primary mt-3 !px-3 !py-1.5 text-xs" data-crear-base="${esc(c.id)}">${errorBase[c.id] ? 'Reintentar' : 'Crear base de datos'}</button>
+      <p class="mt-3 text-xs">También se puede crear desde la PC: <code>${esc(comando(c.id))}</code></p>
     </div>`
+
+  // La consola llama a la Cloud Function y muestra el avance; la lista se actualiza sola al quedar baseLista.
+  function mensajeBase(e) {
+    const code = String(e && e.code || '')
+    if (code === 'functions/internal' && /^internal$/i.test(e.message)) {
+      return 'No se pudo hablar con la función que crea las bases. ¿Está publicada? (firebase deploy --only functions)'
+    }
+    if (code === 'functions/deadline-exceeded') return 'La creación tardó demasiado. Esperá un minuto y tocá «Reintentar».'
+    return (e && e.message) || 'No se pudo crear la base de datos.'
+  }
+  function redibujar(id) {
+    const r = ruta()
+    if (r.length === 1 || (r[1] === 'cliente' && r[2] === id)) render()
+  }
+  async function crearBase(id) {
+    if (creando.has(id)) return
+    creando.add(id)
+    delete errorBase[id]
+    redibujar(id)
+    try {
+      await control.crearBase(id)
+      listas.add(id)
+      const c = C && C.find((x) => x.id === id)
+      flash(`La base de datos de «${c ? c.nombre : id}» está lista. Ya podés entrar.`)
+    } catch (e) {
+      console.error(e)
+      errorBase[id] = mensajeBase(e)
+    } finally {
+      creando.delete(id)
+      redibujar(id)
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Listado
@@ -84,13 +126,14 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
               <p class="truncate font-mono text-xs text-slate-500">${esc(c.baseDatos)}</p>
             </div>
             ${!c.activo ? '<span class="badge bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-100">Suspendido</span>'
-              : !c.baseLista ? '<span class="badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-100">Sin base</span>'
+              : creando.has(c.id) ? '<span class="badge bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-100">Creando base…</span>'
+              : !conBase(c) ? '<span class="badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-100">Sin base</span>'
               : '<span class="badge bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">Activo</span>'}
           </div>
-          ${!c.baseLista ? `<p class="mt-3 text-xs text-slate-500">Falta correr <code class="rounded bg-slate-100 px-1">${esc(comando(c.id))}</code></p>` : ''}
+          ${!conBase(c) ? `<div class="mt-3">${avisoBase(c)}</div>` : ''}
           <div class="mt-5 flex items-center justify-end gap-2">
             <a href="#consola/cliente/${esc(c.id)}" class="btn-ghost !px-3 !py-1.5 text-xs">Editar</a>
-            <button type="button" class="btn-primary !px-3 !py-1.5 text-xs" data-entrar="${esc(c.id)}" ${c.baseLista ? '' : 'disabled title="Primero hay que crear su base de datos"'}>Entrar →</button>
+            <button type="button" class="btn-primary !px-3 !py-1.5 text-xs" data-entrar="${esc(c.id)}" ${conBase(c) ? '' : 'disabled title="Primero hay que crear su base de datos"'}>Entrar →</button>
           </div>
         </div>`).join('')}
       </div>`}
@@ -113,7 +156,7 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
       ${flashHtml()}
       <a href="#consola" class="text-xs font-medium text-slate-500 hover:text-slate-900">← Volver a clientes</a>
       <h1 class="mb-8 mt-1 text-2xl font-semibold tracking-tight text-slate-900">${esNuevo ? 'Nuevo cliente' : esc(c.nombre)}</h1>
-      ${!esNuevo && !c.baseLista ? `<div class="mb-6">${avisoBase(c)}</div>` : ''}
+      ${!esNuevo && !conBase(c) ? `<div class="mb-6">${avisoBase(c)}</div>` : ''}
       <form id="formCliente" data-id="${esc(c.id)}" class="card space-y-5 p-6">
         <div>
           <label class="label" for="kNombre">Nombre</label>
@@ -213,8 +256,11 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
       actualizado: ahora
     })
     logoNuevo = null
-    flash(esNuevo ? `Cliente «${nombre}» creado. Ahora creá su base de datos con: ${comando(id)}` : 'Cliente actualizado.')
+    const sinBase = !(previo && previo.baseLista === true)
+    flash(esNuevo ? `Cliente «${nombre}» creado.` : 'Cliente actualizado.')
     ir(esNuevo ? `#consola/cliente/${id}` : '#consola')
+    // Al guardar un cliente sin base, se crea sola (Cloud Function).
+    if (sinBase) crearBase(id)
   }
 
   // ---------------------------------------------------------------------------
@@ -241,6 +287,7 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
     if (!el) return
     if (el.matches('[data-salir]')) return salir()
     if (el.matches('[data-entrar]')) return entrar(el.dataset.entrar)
+    if (el.matches('[data-crear-base]')) return crearBase(el.dataset.crearBase)
     if (el.matches('[data-quitar-logo]')) {
       logoNuevo = ''
       $('kLogoPrev').innerHTML = insignia({ sigla: $('kSigla').value, nombre: $('kNombre').value, color: $('kColorTxt').value }, 'h-14 w-14 text-sm')

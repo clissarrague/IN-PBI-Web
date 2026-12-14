@@ -12,6 +12,7 @@ import {
   getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, where,
   getDoc, getDocs, setDoc, deleteDoc, writeBatch, arrayUnion, arrayRemove
 } from 'firebase/firestore'
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions'
 
 const env = import.meta.env
 const config = {
@@ -27,10 +28,13 @@ const app = initializeApp(config)
 
 export const auth = getAuth(app)
 const fsControl = getFirestore(app)
+// Cloud Functions (functions/index.js), en la misma región que las bases.
+const fns = getFunctions(app, 'southamerica-east1')
 
 if (emuladores) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(fsControl, '127.0.0.1', 8080)
+  connectFunctionsEmulator(fns, '127.0.0.1', 5001)
 }
 
 export const login = {
@@ -87,7 +91,9 @@ export const control = {
   // Solo superadmin (consola).
   escucharClientes: (fn, err) => onSnapshot(collection(fsControl, 'clientes'), (q) => fn(q.docs.map(conId)), err),
   guardarCliente: (id, datos) => setDoc(doc(fsControl, 'clientes', id), datos),
-  borrarCliente: (id) => deleteDoc(doc(fsControl, 'clientes', id))
+  borrarCliente: (id) => deleteDoc(doc(fsControl, 'clientes', id)),
+  // Crea la base cli-<id>, le publica las reglas y marca baseLista (Cloud Function; tarda alrededor de un minuto).
+  crearBase: async (id) => (await httpsCallable(fns, 'crearBaseCliente', { timeout: 540000 })({ id })).data
 }
 
 // ---------------------------------------------------------------------------
