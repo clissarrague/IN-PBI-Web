@@ -1,6 +1,7 @@
 // Conexión a Firebase. La configuración viene del archivo web/.env (ver .env.example).
-// Mismo esquema que TMS-Buldar Web: Authentication para las cuentas, Firestore para los datos
-// y firestore.rules (en la raíz del repo) como única barrera de seguridad.
+// Mismo esquema que TMS-Buldar Web (Authentication + Firestore + firestore.rules), en versión multi-cliente:
+//   (default)       base de control: clientes/{id} y cuentas/{uid} (a qué cliente pertenece cada usuario)
+//   cli-<cliente>   una base por cliente: usuarios, tableros y permisos de ese cliente
 import { initializeApp, deleteApp } from 'firebase/app'
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
@@ -9,7 +10,7 @@ import {
 } from 'firebase/auth'
 import {
   getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, where,
-  getDoc, getDocs, setDoc, writeBatch, arrayUnion, arrayRemove
+  getDoc, getDocs, setDoc, deleteDoc, writeBatch, arrayUnion, arrayRemove
 } from 'firebase/firestore'
 
 const env = import.meta.env
@@ -25,11 +26,11 @@ const emuladores = env.VITE_USE_EMULATORS === 'true'
 const app = initializeApp(config)
 
 export const auth = getAuth(app)
-export const fs = getFirestore(app)
+const fsControl = getFirestore(app)
 
 if (emuladores) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-  connectFirestoreEmulator(fs, '127.0.0.1', 8080)
+  connectFirestoreEmulator(fsControl, '127.0.0.1', 8080)
 }
 
 export const login = {
@@ -37,10 +38,12 @@ export const login = {
   conGoogle: () => signInWithPopup(auth, new GoogleAuthProvider()),
   recuperar: (email) => sendPasswordResetEmail(auth, email),
   salir: () => signOut(auth),
-  alCambiar: (fn) => onAuthStateChanged(auth, fn)
+  alCambiar: (fn) => onAuthStateChanged(auth, fn),
+  // El superadmin tiene el claim "superadmin" en su token (lo asigna scripts/crear-superadmin.js).
+  esSuperadmin: async (u) => (await u.getIdTokenResult()).claims.superadmin === true
 }
 
-// Cuentas: el administrador crea usuarios con correo y contraseña inicial; cada uno la puede cambiar.
+// Cuentas de acceso: el administrador crea usuarios con correo y contraseña inicial; cada uno la puede cambiar.
 export const cuentas = {
   // Se usa una segunda instancia de Firebase para no cerrar la sesión del administrador.
   async crear(email, clave) {
@@ -66,78 +69,114 @@ export const cuentas = {
 const conId = (s) => ({ id: s.id, ...s.data() })
 
 // ---------------------------------------------------------------------------
-// Perfiles (usuarios/{uid})
+// Base de control
 // ---------------------------------------------------------------------------
-export const perfiles = {
-  async leer(uid) {
-    const s = await getDoc(doc(fs, 'usuarios', uid))
+export const control = {
+  async leerCuenta(uid) {
+    const s = await getDoc(doc(fsControl, 'cuentas', uid))
     return s.exists() ? s.data() : null
   },
-  // Primera vez que alguien entra sin perfil: queda "pendiente" hasta que un admin lo habilite.
-  registrarPendiente: (u) => setDoc(doc(fs, 'usuarios', u.uid), {
-    nombre: u.displayName || '', email: u.email || '', rol: 'pendiente', activo: false, creado: new Date().toISOString()
-  }),
-  // Escucha el propio perfil: si un admin lo desactiva o le cambia el rol, la app se entera al instante.
-  escuchar: (uid, fn, err) => onSnapshot(doc(fs, 'usuarios', uid), (s) => fn(s.exists() ? s.data() : null), err),
-  escucharTodos: (fn, err) => onSnapshot(collection(fs, 'usuarios'), (q) => fn(q.docs.map(conId)), err),
-  guardar: (uid, datos) => setDoc(doc(fs, 'usuarios', uid), datos),
-  async borrar(uid) {
-    // Se quita al usuario de los "lectores" de cada tablero y después se borra su perfil.
-    const q = await getDocs(query(collection(fs, 'tableros'), where('lectores', 'array-contains', uid)))
-    const b = writeBatch(fs)
-    q.docs.forEach((d) => b.update(d.ref, { lectores: arrayRemove(uid) }))
-    b.delete(doc(fs, 'usuarios', uid))
-    await b.commit()
-  }
+  guardarCuenta: (uid, datos) => setDoc(doc(fsControl, 'cuentas', uid), datos),
+  borrarCuenta: (uid) => deleteDoc(doc(fsControl, 'cuentas', uid)),
+
+  async leerCliente(id) {
+    const s = await getDoc(doc(fsControl, 'clientes', id))
+    return s.exists() ? { id: s.id, ...s.data() } : null
+  },
+  escucharCliente: (id, fn, err) => onSnapshot(doc(fsControl, 'clientes', id), (s) => fn(s.exists() ? { id: s.id, ...s.data() } : null), err),
+  // Solo superadmin (consola).
+  escucharClientes: (fn, err) => onSnapshot(collection(fsControl, 'clientes'), (q) => fn(q.docs.map(conId)), err),
+  guardarCliente: (id, datos) => setDoc(doc(fsControl, 'clientes', id), datos),
+  borrarCliente: (id) => deleteDoc(doc(fsControl, 'clientes', id))
 }
 
 // ---------------------------------------------------------------------------
-// Tableros (tableros/{id}) y su link privado (tableros/{id}/privado/embed)
+// Base de un cliente (cli-<cliente>)
 // ---------------------------------------------------------------------------
-export const tableros = {
-  // Admin: todos. Lector: solo los que lo tienen en "lectores" (la regla exige esta misma consulta).
-  escuchar(perfil, fn, err) {
-    const ref = collection(fs, 'tableros')
-    const q = perfil.rol === 'admin' ? ref : query(ref, where('lectores', 'array-contains', perfil.uid))
-    return onSnapshot(q, (s) => fn(s.docs.map(conId)), err)
-  },
-  async leerEmbed(id) {
-    const s = await getDoc(doc(fs, 'tableros', id, 'privado', 'embed'))
-    return s.exists() ? s.data().url : null
-  },
-  async leerConEmbed(id) {
-    const [t, url] = await Promise.all([getDoc(doc(fs, 'tableros', id)), tableros.leerEmbed(id)])
-    return t.exists() ? { id: t.id, ...t.data(), url } : null
-  },
-  // Tablero y link se escriben juntos, en un solo lote.
-  async guardar(id, datos, url) {
-    const ref = id ? doc(fs, 'tableros', id) : doc(collection(fs, 'tableros'))
-    const b = writeBatch(fs)
-    b.set(ref, datos, { merge: true })
-    b.set(doc(ref, 'privado', 'embed'), { url })
-    await b.commit()
-    return ref.id
-  },
-  async borrar(id) {
-    const b = writeBatch(fs)
-    b.delete(doc(fs, 'tableros', id, 'privado', 'embed'))
-    b.delete(doc(fs, 'tableros', id))
-    await b.commit()
-  },
-  // Permisos: cambios = [{ id, lectores }] (lista completa por tablero) o
-  // [{ id, agregar: uid }] / [{ id, quitar: uid }] para tocar a un solo usuario.
-  async guardarPermisos(cambios) {
-    for (let i = 0; i < cambios.length; i += 400) {
+const abiertas = new Map()
+
+export function abrirCliente(cliente) {
+  const dbId = cliente.baseDatos
+  if (!abiertas.has(dbId)) {
+    const fs = getFirestore(app, dbId)
+    if (emuladores) connectFirestoreEmulator(fs, '127.0.0.1', 8080)
+    abiertas.set(dbId, fs)
+  }
+  const fs = abiertas.get(dbId)
+
+  const perfiles = {
+    async leer(uid) {
+      const s = await getDoc(doc(fs, 'usuarios', uid))
+      return s.exists() ? s.data() : null
+    },
+    // Escucha el propio perfil: si un admin lo desactiva o le cambia el rol, la app se entera al instante.
+    escuchar: (uid, fn, err) => onSnapshot(doc(fs, 'usuarios', uid), (s) => fn(s.exists() ? s.data() : null), err),
+    escucharTodos: (fn, err) => onSnapshot(collection(fs, 'usuarios'), (q) => fn(q.docs.map(conId)), err),
+    // El perfil vive en la base del cliente; la cuenta (a qué cliente pertenece y con qué rol) en la de
+    // control. Son dos bases distintas, así que no hay una escritura única: primero se escribe la cuenta.
+    // Con { cuenta: false } solo se toca el perfil (p. ej. un admin que se cambia su propio nombre: su rol
+    // y estado no cambian, y las reglas no le dejan editar su propia cuenta).
+    async guardar(uid, datos, { cuenta = true } = {}) {
+      if (cuenta) await control.guardarCuenta(uid, { cliente: cliente.id, email: datos.email, rol: datos.rol, activo: datos.activo })
+      await setDoc(doc(fs, 'usuarios', uid), datos)
+    },
+    async borrar(uid) {
+      // Se quita al usuario de los "lectores" de cada tablero, se borra su perfil y su cuenta.
+      const q = await getDocs(query(collection(fs, 'tableros'), where('lectores', 'array-contains', uid)))
       const b = writeBatch(fs)
-      for (const c of cambios.slice(i, i + 400)) {
-        const ref = doc(fs, 'tableros', c.id)
-        const actualizado = new Date().toISOString()
-        if (c.lectores) b.update(ref, { lectores: c.lectores, actualizado })
-        else if (c.agregar) b.update(ref, { lectores: arrayUnion(c.agregar), actualizado })
-        else if (c.quitar) b.update(ref, { lectores: arrayRemove(c.quitar), actualizado })
-      }
+      q.docs.forEach((d) => b.update(d.ref, { lectores: arrayRemove(uid) }))
+      b.delete(doc(fs, 'usuarios', uid))
       await b.commit()
+      await control.borrarCuenta(uid)
     }
   }
-}
 
+  const tableros = {
+    // Admin: todos. Lector: solo los que lo tienen en "lectores" (la regla exige esta misma consulta).
+    escuchar(perfil, fn, err) {
+      const ref = collection(fs, 'tableros')
+      const q = perfil.rol === 'admin' ? ref : query(ref, where('lectores', 'array-contains', perfil.uid))
+      return onSnapshot(q, (s) => fn(s.docs.map(conId)), err)
+    },
+    async leerEmbed(id) {
+      const s = await getDoc(doc(fs, 'tableros', id, 'privado', 'embed'))
+      return s.exists() ? s.data().url : null
+    },
+    async leerConEmbed(id) {
+      const [t, url] = await Promise.all([getDoc(doc(fs, 'tableros', id)), tableros.leerEmbed(id)])
+      return t.exists() ? { id: t.id, ...t.data(), url } : null
+    },
+    // Tablero y link se escriben juntos, en un solo lote.
+    async guardar(id, datos, url) {
+      const ref = id ? doc(fs, 'tableros', id) : doc(collection(fs, 'tableros'))
+      const b = writeBatch(fs)
+      b.set(ref, datos, { merge: true })
+      b.set(doc(ref, 'privado', 'embed'), { url })
+      await b.commit()
+      return ref.id
+    },
+    async borrar(id) {
+      const b = writeBatch(fs)
+      b.delete(doc(fs, 'tableros', id, 'privado', 'embed'))
+      b.delete(doc(fs, 'tableros', id))
+      await b.commit()
+    },
+    // Permisos: cambios = [{ id, lectores }] (lista completa por tablero) o
+    // [{ id, agregar: uid }] / [{ id, quitar: uid }] para tocar a un solo usuario.
+    async guardarPermisos(cambios) {
+      for (let i = 0; i < cambios.length; i += 400) {
+        const b = writeBatch(fs)
+        for (const c of cambios.slice(i, i + 400)) {
+          const ref = doc(fs, 'tableros', c.id)
+          const actualizado = new Date().toISOString()
+          if (c.lectores) b.update(ref, { lectores: c.lectores, actualizado })
+          else if (c.agregar) b.update(ref, { lectores: arrayUnion(c.agregar), actualizado })
+          else if (c.quitar) b.update(ref, { lectores: arrayRemove(c.quitar), actualizado })
+        }
+        await b.commit()
+      }
+    }
+  }
+
+  return { perfiles, tableros }
+}

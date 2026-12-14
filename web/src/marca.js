@@ -1,4 +1,5 @@
-// Identidad de la empresa (company.config.js): textos, logo, favicon y pantalla de carga.
+// Identidad visual. El login y la consola usan la marca del proveedor (company.config.js); al entrar a un
+// cliente se aplica la suya (nombre, sigla, logo y color, guardados en clientes/{id}).
 import company from '../company.config.js'
 
 /* global __BRAND_LOGO__ */
@@ -7,6 +8,27 @@ export { company }
 
 export const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+// ---------------------------------------------------------------------------
+// Paleta: a partir de un solo color (el "600", el de los botones) se calcula la escala 50-900
+// mezclando con blanco hacia los claros y con negro hacia los oscuros.
+// ---------------------------------------------------------------------------
+const MEZCLA = { 50: ['w', 0.94], 100: ['w', 0.87], 200: ['w', 0.74], 300: ['w', 0.56], 400: ['w', 0.32], 500: ['w', 0.14], 600: ['w', 0], 700: ['k', 0.16], 800: ['k', 0.32], 900: ['k', 0.46] }
+
+export function paleta(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim())
+  const base = m ? m[1] : company.theme.brandColor.slice(1)
+  const rgb = [0, 2, 4].map((i) => parseInt(base.slice(i, i + 2), 16))
+  return Object.fromEntries(Object.entries(MEZCLA).map(([n, [hacia, t]]) => {
+    const destino = hacia === 'w' ? 255 : 0
+    return [n, rgb.map((c) => Math.round(c + (destino - c) * t))]
+  }))
+}
+
+export function aplicarColor(hex) {
+  const root = document.documentElement
+  for (const [n, [r, g, b]] of Object.entries(paleta(hex))) root.style.setProperty(`--brand-${n}`, `${r} ${g} ${b}`)
+}
 
 // Anillos concéntricos de centro (100,150): respaldo cuando no hay archivo de logo en public/img.
 const SVG_RESPALDO = `
@@ -33,12 +55,13 @@ const SVG_RESPALDO = `
   </g>
 </svg>`
 
-/** Aplica título, favicon, colores de la pantalla de carga y los textos del login. */
+/** Marca del proveedor: título, favicon, color por defecto, pantalla de carga y textos del login. */
 export function aplicarMarca() {
   const root = document.documentElement
   root.style.setProperty('--splash-bg', company.theme.splashBackground)
   root.style.setProperty('--splash-word', company.theme.splashWordColor)
-  document.title = `${company.app.loginTitle} · ${company.client.name}`
+  aplicarColor(company.theme.brandColor)
+  document.title = company.app.name
 
   if (logoMarca) {
     const icon = document.createElement('link')
@@ -55,12 +78,25 @@ export function aplicarMarca() {
       <p class="splash-word">${esc(company.provider.splashWord)}</p>
     </div>`
 
-  document.getElementById('lMarca').innerHTML = company.client.logo
-    ? `<img src="${esc(company.client.logo)}" alt="${esc(company.client.name)}" class="mx-auto mb-4 h-12 w-auto object-contain">`
-    : `<span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-base font-bold text-white">${esc(company.client.shortName)}</span>`
+  document.getElementById('lMarca').innerHTML = logoMarca
+    ? `<img src="${esc(logoMarca)}" alt="${esc(company.provider.name)}" class="mx-auto mb-4 h-12 w-12 rounded-xl object-cover">`
+    : `<span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-base font-bold text-white">IN</span>`
   document.getElementById('lTitulo').textContent = company.app.loginTitle
   document.getElementById('lSubtitulo').textContent = company.app.loginSubtitle
-  document.getElementById('lEmail').placeholder = `nombre@${company.client.emailDomain}`
+  document.getElementById('lEmail').placeholder = `nombre@${company.app.emailDomain}`
+}
+
+/** Logo para la barra superior: el del cliente si tiene, si no el del proveedor. */
+export function logoDe(cliente) {
+  return (cliente && cliente.logo) || logoMarca
+}
+
+/** Insignia del cliente: su logo o su sigla sobre su color. */
+export function insignia(cliente, tam = 'h-9 w-9 text-xs') {
+  if (cliente && cliente.logo) return `<img src="${esc(cliente.logo)}" alt="${esc(cliente.nombre)}" class="${tam} shrink-0 rounded-lg bg-white object-contain">`
+  const sigla = (cliente && (cliente.sigla || cliente.nombre || '?').slice(0, 4)) || '?'
+  const color = (cliente && cliente.color) || company.theme.brandColor
+  return `<span class="${tam} flex shrink-0 items-center justify-center rounded-lg font-bold text-white" style="background:${esc(color)}">${esc(sigla.toUpperCase())}</span>`
 }
 
 /** Descarta la pantalla de carga, dejándola al menos `minimo` ms como intro de marca. */
