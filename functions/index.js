@@ -81,7 +81,7 @@ function traducir(e) {
     return new HttpsError('failed-precondition', 'El proyecto necesita el plan Blaze para tener una base por cliente (Firebase → Uso y facturación → Modificar plan).')
   }
   if (e.status === 403) {
-    return new HttpsError('permission-denied', 'La cuenta de servicio de las Cloud Functions no tiene permiso para crear bases o publicar reglas. Dale el rol «Editor» en Google Cloud → IAM, o usá scripts/alta-cliente.js.')
+    return new HttpsError('permission-denied', 'La cuenta de servicio de las Cloud Functions (…-compute@developer.gserviceaccount.com) no tiene permiso. En Google Cloud → IAM, dale los roles «Propietario de Cloud Datastore» y «Administrador de reglas de Firebase», esperá un par de minutos y reintentá.')
   }
   return new HttpsError('internal', `No se pudo crear la base: ${m}`)
 }
