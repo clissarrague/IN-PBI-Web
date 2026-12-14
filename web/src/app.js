@@ -250,7 +250,16 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
             <table class="min-w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
-                  <th class="sticky left-0 z-20 border-b border-r border-slate-200 bg-slate-50 px-5 py-3 text-left align-bottom text-xs font-semibold uppercase tracking-wider text-slate-500">Tablero</th>
+                  <th class="sticky left-0 z-20 border-b border-r border-slate-200 bg-slate-50 px-5 py-3 text-left align-bottom">
+                    <div class="flex items-center gap-3">
+                      <input type="checkbox" class="checkbox" data-sel-todos aria-label="Seleccionar todos los tableros">
+                      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tablero</span>
+                      <button type="button" class="ml-auto hidden items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100" data-quitar-sel title="Quitar los tableros seleccionados">
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.44c-.8.08-1.58.18-2.36.3a.75.75 0 10.22 1.49l.15-.03.84 10.52A2.75 2.75 0 007.59 19h4.82a2.75 2.75 0 002.74-2.53l.84-10.52.15.03a.75.75 0 10.22-1.49c-.78-.12-1.57-.22-2.36-.3v-.44A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.67.03 2.5.08v-.33c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.33C8.33 4.03 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z" clip-rule="evenodd"/></svg>
+                        Quitar <span data-sel-cuenta></span>
+                      </button>
+                    </div>
+                  </th>
                   ${usuarios.map((u) => `
                   <th class="border-b border-slate-200 bg-slate-50 px-1 py-3 align-bottom" title="${esc(u.email)}${u.rol === 'admin' ? ' · administrador' : ''}${u.activo ? '' : ' · inactivo'}">
                     <div class="mx-auto flex h-36 w-10 items-end justify-center pb-2">
@@ -265,7 +274,8 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
                 <tr class="group">
                   <th scope="row" class="sticky left-0 z-10 min-w-[18rem] max-w-sm border-b border-r border-slate-200 bg-white px-5 py-3 text-left font-normal group-hover:bg-slate-50">
                     <div class="flex items-start justify-between gap-3">
-                      <div class="min-w-0">
+                      <input type="checkbox" class="checkbox mt-0.5 shrink-0" data-sel="${esc(t.id)}" data-nombre="${esc(t.nombre)}" aria-label="Seleccionar ${esc(t.nombre)}">
+                      <div class="min-w-0 flex-1">
                         <p class="truncate font-medium text-slate-900">${esc(t.nombre)}
                           ${!t.activo ? '<span class="badge ml-1 bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>' : ''}</p>
                         <p class="mt-0.5 truncate text-xs text-slate-500">${esc(categoria(t))}${t.descripcion ? ` · ${esc(t.descripcion)}` : ''}</p>
@@ -706,7 +716,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     if (el.matches('[data-consola]')) return irConsola()
 
     if (el.matches('[data-todos]')) {
-      const boxes = document.querySelectorAll(`${el.dataset.todos} input[type="checkbox"]`)
+      const boxes = document.querySelectorAll(`${el.dataset.todos} input[type="checkbox"]:not([data-sel]):not([data-sel-todos])`)
       const marcar = [...boxes].some((b) => !b.checked)
       boxes.forEach((b) => { b.checked = marcar })
       return
@@ -719,6 +729,22 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
       if (!confirm(`¿Eliminar el tablero «${el.dataset.nombre}» y todos sus permisos?`)) return
       el.disabled = true
       try { await tableros.borrar(el.dataset.borrarTablero); flash('Tablero eliminado junto con sus permisos.'); ir('#admin/tableros') } catch (err) { fail(err); render() }
+      return
+    }
+
+    if (el.matches('[data-quitar-sel]')) {
+      const sel = [...document.querySelectorAll('#matriz input[data-sel]:checked')]
+      if (!sel.length) return
+      const nombres = sel.map((c) => `«${c.dataset.nombre}»`).join(', ')
+      if (!confirm(sel.length === 1
+        ? `¿Eliminar el tablero ${nombres} y todos sus permisos?`
+        : `¿Eliminar estos ${sel.length} tableros y todos sus permisos?\n\n${nombres}`)) return
+      el.disabled = true
+      try {
+        for (const c of sel) await tableros.borrar(c.dataset.sel)
+        flash(sel.length === 1 ? 'Tablero eliminado junto con sus permisos.' : `${sel.length} tableros eliminados junto con sus permisos.`)
+      } catch (err) { fail(err) }
+      render()
       return
     }
 
@@ -750,7 +776,29 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     try { await accion() } catch (err) { fail(err); render() } finally { if (btn) btn.disabled = false }
   })
 
+  // Selección de tableros en Gestión: el botón «Quitar» aparece al tildar al menos uno.
+  function actualizarSeleccion() {
+    const todas = [...document.querySelectorAll('#matriz input[data-sel]')]
+    const n = todas.filter((c) => c.checked).length
+    const btn = document.querySelector('[data-quitar-sel]')
+    const todos = document.querySelector('[data-sel-todos]')
+    if (btn) {
+      btn.classList.toggle('hidden', !n)
+      btn.classList.toggle('inline-flex', n > 0)
+      btn.querySelector('[data-sel-cuenta]').textContent = n > 1 ? `(${n})` : ''
+    }
+    if (todos) {
+      todos.checked = n > 0 && n === todas.length
+      todos.indeterminate = n > 0 && n < todas.length
+    }
+  }
+
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-sel-todos]')) {
+      document.querySelectorAll('#matriz input[data-sel]').forEach((c) => { c.checked = e.target.checked })
+      return actualizarSeleccion()
+    }
+    if (e.target.matches('[data-sel]')) return actualizarSeleccion()
     if (e.target.name !== 'ver') return
     ui.filtro = [...document.querySelectorAll('#filtro input[name="ver"]:checked')].map((c) => c.value)
     const total = document.querySelectorAll('#filtro input[name="ver"]').length
