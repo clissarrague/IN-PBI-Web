@@ -98,6 +98,9 @@ cp .env.example .env     # completar con el firebaseConfig (no es secreto: viaja
 npm run dev              # http://localhost:5173
 ```
 
+Para publicar no hace falta `.env`: `npm run build` usa [`web/.env.production`](web/.env.production),
+que ya tiene la configuración del proyecto `in-pbi-web`.
+
 La marca del proveedor (ImprintingNow: logo del login y pantalla de carga) y los textos generales
 están en [`web/company.config.js`](web/company.config.js). La marca de cada cliente se carga desde la consola.
 
