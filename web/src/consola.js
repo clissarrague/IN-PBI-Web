@@ -34,6 +34,7 @@ export function iniciarConsola({ usuario, control, salir, entrar }) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 30)
 
   function renderNav() {
+    $('nav').className = 'sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur'
     $('nav').innerHTML = `
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="#consola" class="flex items-center gap-2.5">

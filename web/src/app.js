@@ -81,7 +81,12 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   // ---------------------------------------------------------------------------
   function renderNav(ruta) {
     const link = (hash, texto, activo) =>
-      `<a href="${hash}" class="rounded-lg px-3 py-2 font-medium ${activo ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'}">${texto}</a>`
+      `<a href="${hash}" class="rounded-lg px-3 py-2 font-medium ${activo ? 'bg-white/20 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}">${texto}</a>`
+    // La barra lleva el color principal del cliente (paleta brand, armada con su color). Si es un color
+    // claro, se usa un tono más oscuro de la misma paleta para que el texto blanco se lea.
+    const rgb = (/^#([0-9a-f]{6})$/i.exec(cliente.color || '') || [, '4f46e5'])[1].match(/../g).map((x) => parseInt(x, 16))
+    const claro = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.6
+    $('nav').className = `sticky top-0 z-40 shadow-sm ${claro ? 'bg-brand-800' : 'bg-brand-600'}`
     $('nav').innerHTML = `
       ${superadmin ? `
       <div class="flex items-center justify-center gap-3 bg-slate-900 px-4 py-1.5 text-xs text-slate-200">
@@ -90,8 +95,8 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
       </div>` : ''}
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="#tableros" class="flex items-center gap-2.5">
-          ${insignia(cliente)}
-          <span class="hidden text-sm font-semibold tracking-tight text-slate-900 sm:block">${esc(company.app.navTitle)} - ${esc(cliente.nombre)}</span>
+          <span class="rounded-lg ring-2 ring-white/60">${insignia(cliente)}</span>
+          <span class="hidden text-sm font-semibold tracking-tight text-white sm:block">${esc(company.app.navTitle)} - ${esc(cliente.nombre)}</span>
         </a>
         <nav class="flex items-center gap-1 text-sm">
           ${link('#tableros', 'Tableros', ruta[0] === 'tableros' || ruta[0] === 'tablero')}
@@ -101,7 +106,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
         ${menuUsuario({
           nombre: perfil.nombre || perfil.email, email: perfil.email,
           rol: superadmin ? 'Superadministrador' : esAdmin ? 'Administrador' : 'Lector',
-          clave: cuentas.tieneClave()
+          clave: cuentas.tieneClave(), oscuro: true
         })}
       </div>`
   }

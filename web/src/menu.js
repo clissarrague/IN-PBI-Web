@@ -9,18 +9,18 @@ const COMPILADO = typeof __VERSION__ !== 'undefined' ? new Date(__VERSION__) : n
 const item = 'block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50'
 
 /** HTML del botón y del menú. clave: si muestra «Cambiar contraseña» (solo cuentas con contraseña). */
-export function menuUsuario({ nombre, email, rol, clave = false }) {
+export function menuUsuario({ nombre, email, rol, clave = false, oscuro = false }) {
   const fecha = COMPILADO && !isNaN(COMPILADO)
     ? ` · del ${COMPILADO.toLocaleDateString('es-AR')} ${COMPILADO.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`
     : ''
   return `
     <div class="relative" data-menu-wrap>
-      <button type="button" class="flex items-center gap-2 rounded-lg px-2 py-1 text-right hover:bg-slate-100" data-menu aria-haspopup="menu" aria-expanded="false">
+      <button type="button" class="flex items-center gap-2 rounded-lg px-2 py-1 text-right ${oscuro ? 'hover:bg-white/10' : 'hover:bg-slate-100'}" data-menu aria-haspopup="menu" aria-expanded="false">
         <span>
-          <span class="block max-w-[11rem] truncate text-sm font-medium leading-tight text-slate-900">${esc(nombre)}</span>
-          <span class="block text-xs leading-tight text-slate-500">${esc(rol)}${APP_VER ? ` · v${esc(APP_VER)}` : ''}</span>
+          <span class="block max-w-[11rem] truncate text-sm font-medium leading-tight ${oscuro ? 'text-white' : 'text-slate-900'}">${esc(nombre)}</span>
+          <span class="block text-xs leading-tight ${oscuro ? 'text-white/75' : 'text-slate-500'}">${esc(rol)}${APP_VER ? ` · v${esc(APP_VER)}` : ''}</span>
         </span>
-        <svg class="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        <svg class="h-4 w-4 ${oscuro ? 'text-white/70' : 'text-slate-400'}" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
       </button>
       <div class="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg" role="menu" data-menu-panel hidden>
         <div class="border-b border-slate-100 px-4 py-3">
