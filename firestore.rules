@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Reglas de seguridad del Portal BI.
+// Reemplazan los chequeos que antes hacía el servidor Express: la app web habla directo con Firestore
+// y TODO el control de acceso vive acá (se evalúa en cada lectura y escritura).
+//
+// Perfiles (usuarios/{uid}, campo "rol"):
+//   admin     ve y administra todo (tableros, usuarios, permisos).
+//   lector    ve solo los tableros activos en los que figura en "lectores".
+//   pendiente se registró solo (p. ej. con Google) y no tiene acceso hasta que un admin lo habilite.
+// Campo "activo": false corta el acceso al instante, sin borrar la cuenta ni sus permisos.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function tieneAcceso() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().rol in ['admin', 'lector']
+        && perfil().activo == true;
+    }
+    function esAdmin() { return tieneAcceso() && perfil().rol == 'admin'; }
+    function esLectorDe(t) { return tieneAcceso() && request.auth.uid in t.lectores; }
+
+    // Perfiles: cada uno lee el suyo; solo un administrador da de alta, cambia roles o borra.
+    // La primera vez que alguien entra sin perfil (p. ej. con Google) se registra solo como "pendiente".
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || esAdmin());
+      allow create: if (esAdmin() && perfilValido())
+        || (request.auth != null && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['nombre', 'email', 'rol', 'activo', 'creado'])
+            && request.resource.data.rol == 'pendiente'
+            && request.resource.data.activo == false
+            && request.resource.data.email == request.auth.token.email);
+      // Un admin no puede quitarse a sí mismo el rol de admin ni desactivarse (quedaría el portal sin admin).
+      allow update: if esAdmin() && perfilValido()
+        && (uid != request.auth.uid
+            || (request.resource.data.rol == 'admin' && request.resource.data.activo == true));
+      allow delete: if esAdmin() && uid != request.auth.uid;
+
+      function perfilValido() {
+        return request.resource.data.keys().hasOnly(['nombre', 'email', 'rol', 'activo', 'creado'])
+          && request.resource.data.rol in ['admin', 'lector', 'pendiente']
+          && request.resource.data.activo is bool
+          && request.resource.data.email is string;
+      }
+    }
+
+    // Tableros: el listado nunca incluye el link de Power BI (vive aparte, en privado/embed).
+    // Un lector solo puede leer los tableros donde figura en "lectores". La app consulta con
+    // where("lectores", "array-contains", uid), que es exactamente lo que esta regla permite.
+    match /tableros/{id} {
+      allow read: if esAdmin() || esLectorDe(resource.data);
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'categoria', 'estado', 'activo', 'lectores', 'creado', 'creadoPor', 'actualizado'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
+        && request.resource.data.estado in ['testing', 'produccion']
+        && request.resource.data.activo is bool
+        && request.resource.data.lectores is list;
+      allow delete: if esAdmin();
+
+      // Link de "Publicar en la web" de Power BI. Solo lo lee quien puede ver el tablero, y solo si está activo.
+      match /privado/embed {
+        allow read: if esAdmin()
+          || (esLectorDe(get(/databases/$(database)/documents/tableros/$(id)).data)
+              && get(/databases/$(database)/documents/tableros/$(id)).data.activo == true);
+        allow create, update: if esAdmin()
+          && request.resource.data.keys().hasOnly(['url'])
+          && request.resource.data.url is string
+          && request.resource.data.url.matches('^https://([A-Za-z0-9-]+[.])*powerbi[.]com(/.*)?$');
+        allow delete: if esAdmin();
+      }
+    }
+  }
+}
