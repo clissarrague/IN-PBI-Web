@@ -71,6 +71,13 @@ beforeEach(async () => {
   await setDoc(doc(p, 'tableros/t3'), tablero({ nombre: 'Viejo', activo: false, lectores: ['lector1'] }))
   await setDoc(doc(p, 'tableros/t3/privado/embed'), { url: URL_PBI })
 
+  // Colección c1 (activa, de lector1) y c2 (inactiva, de lector1).
+  await setDoc(doc(p, 'tableros/c1'), tablero({ nombre: 'Mensual', tipo: 'coleccion', nPaginas: 2, lectores: ['lector1'] }))
+  await setDoc(doc(p, 'tableros/c1/paginas/p000'), { nombre: 'Ventas', url: URL_PBI, orden: 0 })
+  await setDoc(doc(p, 'tableros/c1/paginas/p001'), { nombre: 'Costos', url: URL_PBI, orden: 1 })
+  await setDoc(doc(p, 'tableros/c2'), tablero({ nombre: 'Archivo', tipo: 'coleccion', nPaginas: 1, activo: false, lectores: ['lector1'] }))
+  await setDoc(doc(p, 'tableros/c2/paginas/p000'), { nombre: 'Viejo', url: URL_PBI, orden: 0 })
+
   const o = base(OTRO, 'owner')
   await setDoc(doc(o, 'usuarios/otroAdmin'), perfil('admin'))
   await setDoc(doc(o, 'tableros/x1'), tablero({ nombre: 'Del otro cliente' }))
@@ -148,7 +155,7 @@ test('Sin sesión o sin perfil no se lee nada', async () => {
 test('El lector solo lista y abre los tableros que tiene asignados', async () => {
   const d = como(PBN, 'lector1')
   const s = await assertSucceeds(misTableros(d, 'lector1'))
-  if (s.size !== 2) throw new Error(`esperaba 2 tableros, llegaron ${s.size}`)
+  if (s.size !== 4) throw new Error(`esperaba 4 tableros, llegaron ${s.size}`)
   await assertSucceeds(getDoc(doc(d, 'tableros/t1')))
   await assertSucceeds(getDoc(doc(d, 'tableros/t1/privado/embed')))
   await assertFails(getDoc(doc(d, 'tableros/t2')))
@@ -171,7 +178,7 @@ test('Cuenta desactivada no ve nada aunque figure en lectores', async () => {
 test('El admin del cliente lista todo y administra tableros, links y permisos', async () => {
   const d = como(PBN, 'admin1')
   const s = await assertSucceeds(getDocs(collection(d, 'tableros')))
-  if (s.size !== 3) throw new Error(`esperaba 3 tableros, llegaron ${s.size}`)
+  if (s.size !== 5) throw new Error(`esperaba 5 tableros, llegaron ${s.size}`)
   await assertSucceeds(setDoc(doc(d, 'tableros/nuevo'), tablero({ creado: 'x', creadoPor: 'admin1' })))
   await assertSucceeds(setDoc(doc(d, 'tableros/nuevo/privado/embed'), { url: URL_PBI }))
   await assertSucceeds(updateDoc(doc(d, 'tableros/t1'), { lectores: arrayUnion('lector2') }))
@@ -230,4 +237,30 @@ test('El admin no puede quitarse el rol, desactivarse ni borrarse', async () => 
   await assertFails(deleteDoc(doc(d, 'usuarios/admin1')))
   await assertSucceeds(updateDoc(doc(d, 'usuarios/admin1'), { nombre: 'Otro nombre' }))
   await assertSucceeds(deleteDoc(doc(d, 'usuarios/lector2')))
+})
+
+test('Colecciones: sus tableros los ven solo sus lectores, y solo si está activa', async () => {
+  const paginas = (d, id) => getDocs(collection(d, `tableros/${id}/paginas`))
+  const l1 = como(PBN, 'lector1')
+  const s = await assertSucceeds(paginas(l1, 'c1'))
+  if (s.size !== 2) throw new Error(`esperaba 2 páginas, llegaron ${s.size}`)
+  await assertFails(paginas(l1, 'c2')) // colección inactiva
+  await assertFails(paginas(como(PBN, 'lector2'), 'c1')) // no es lector de c1
+  await assertFails(paginas(como(PBN, 'inactivo1'), 'c1'))
+  await assertFails(paginas(como(PBN, 'otroAdmin'), 'c1')) // admin de otro cliente
+  await assertSucceeds(paginas(como(PBN, 'admin1'), 'c2'))
+  await assertSucceeds(paginas(como(PBN, 'jefe', SUPER), 'c2'))
+})
+
+test('Colecciones: solo el admin las arma, con nombre y link https de powerbi.com', async () => {
+  const d = como(PBN, 'admin1')
+  await assertSucceeds(setDoc(doc(d, 'tableros/c3'), tablero({ tipo: 'coleccion', nPaginas: 1, creado: 'x' })))
+  await assertSucceeds(setDoc(doc(d, 'tableros/c3/paginas/p000'), { nombre: 'Uno', url: URL_PBI, orden: 0 }))
+  await assertFails(setDoc(doc(d, 'tableros/c3/paginas/p001'), { nombre: 'Malo', url: 'https://evil.com/x', orden: 1 }))
+  await assertFails(setDoc(doc(d, 'tableros/c3/paginas/p001'), { nombre: '', url: URL_PBI, orden: 1 }))
+  await assertFails(setDoc(doc(d, 'tableros/c3/paginas/p001'), { nombre: 'Extra', url: URL_PBI, orden: 1, otro: 1 }))
+  await assertFails(setDoc(doc(d, 'tableros/c4'), tablero({ tipo: 'carpeta' })))
+  await assertSucceeds(deleteDoc(doc(d, 'tableros/c1/paginas/p001')))
+  await assertFails(setDoc(doc(como(PBN, 'lector1'), 'tableros/c1/paginas/p002'), { nombre: 'X', url: URL_PBI, orden: 2 }))
+  await assertFails(deleteDoc(doc(como(PBN, 'lector1'), 'tableros/c1/paginas/p000')))
 })

@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth'
 import {
   getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, where,
-  getDoc, getDocs, setDoc, deleteDoc, writeBatch, arrayUnion, arrayRemove
+  getDoc, getDocs, setDoc, deleteDoc, writeBatch, arrayUnion, arrayRemove, orderBy
 } from 'firebase/firestore'
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions'
 
@@ -148,23 +148,43 @@ export function abrirCliente(cliente) {
       const s = await getDoc(doc(fs, 'tableros', id, 'privado', 'embed'))
       return s.exists() ? s.data().url : null
     },
-    async leerConEmbed(id) {
-      const [t, url] = await Promise.all([getDoc(doc(fs, 'tableros', id)), tableros.leerEmbed(id)])
-      return t.exists() ? { id: t.id, ...t.data(), url } : null
+    // Tableros de una colección, en el orden en que se cargaron.
+    async leerPaginas(id) {
+      const s = await getDocs(query(collection(fs, 'tableros', id, 'paginas'), orderBy('orden')))
+      return s.docs.map((d) => ({ nombre: d.data().nombre, url: d.data().url }))
     },
-    // Tablero y link se escriben juntos, en un solo lote.
-    async guardar(id, datos, url) {
+    // Un tablero con su link (url) o, si es una colección, con sus tableros (paginas).
+    async leerConEmbed(id) {
+      const t = await getDoc(doc(fs, 'tableros', id))
+      if (!t.exists()) return null
+      const datos = { id: t.id, ...t.data() }
+      if (datos.tipo === 'coleccion') return { ...datos, paginas: await tableros.leerPaginas(id) }
+      return { ...datos, url: await tableros.leerEmbed(id) }
+    },
+    // Tablero y link (o colección y sus tableros) se escriben juntos, en un solo lote.
+    // contenido = { url } para un tablero, o { paginas: [{ nombre, url }] } para una colección.
+    async guardar(id, datos, contenido) {
       const ref = id ? doc(fs, 'tableros', id) : doc(collection(fs, 'tableros'))
       const b = writeBatch(fs)
-      b.set(ref, datos, { merge: true })
-      b.set(doc(ref, 'privado', 'embed'), { url })
+      if (contenido.paginas) {
+        const previas = id ? (await getDocs(collection(ref, 'paginas'))).docs.map((d) => d.id) : []
+        const nuevas = contenido.paginas.map((_, i) => `p${String(i).padStart(3, '0')}`)
+        b.set(ref, { ...datos, tipo: 'coleccion', nPaginas: contenido.paginas.length }, { merge: true })
+        contenido.paginas.forEach((p, i) => b.set(doc(ref, 'paginas', nuevas[i]), { nombre: p.nombre, url: p.url, orden: i }))
+        previas.filter((x) => !nuevas.includes(x)).forEach((x) => b.delete(doc(ref, 'paginas', x)))
+      } else {
+        b.set(ref, datos, { merge: true })
+        b.set(doc(ref, 'privado', 'embed'), { url: contenido.url })
+      }
       await b.commit()
       return ref.id
     },
     async borrar(id) {
+      const ref = doc(fs, 'tableros', id)
       const b = writeBatch(fs)
-      b.delete(doc(fs, 'tableros', id, 'privado', 'embed'))
-      b.delete(doc(fs, 'tableros', id))
+      for (const d of (await getDocs(collection(ref, 'paginas'))).docs) b.delete(d.ref)
+      b.delete(doc(ref, 'privado', 'embed'))
+      b.delete(ref)
       await b.commit()
     },
     // Permisos: cambios = [{ id, lectores }] (lista completa por tablero) o

@@ -20,11 +20,16 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   const ESTADOS = { produccion: 'Producción', testing: 'Testing' }
   const estadoDe = (t) => (t.estado === 'produccion' ? 'produccion' : 'testing')
   const ribbonClase = (e) => (e === 'produccion' ? 'status-ribbon-production' : 'status-ribbon-testing')
-  const categoria = (t) => (t.categoria || '').trim() || 'General'
-  const porNombre = (a, b) => categoria(a).localeCompare(categoria(b), 'es') || a.nombre.localeCompare(b.nombre, 'es')
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es')
+  const esColeccion = (t) => t.tipo === 'coleccion'
   const normalizar = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   const plural = (n, s, p = s + 's') => `${n} ${n === 1 ? s : p}`
-  const agrupar = (lista) => lista.reduce((acc, t) => ((acc[categoria(t)] ||= []).push(t), acc), {})
+  // Etiqueta para las colecciones (en Gestión, Permisos y Mis tableros).
+  const chipColeccion = (t) => esColeccion(t)
+    ? `<span class="badge bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">Colección · ${plural(t.nPaginas || 0, 'tablero')}</span>`
+    : ''
+  const ICONO_TABLERO = '<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.5h4.5V21H3v-7.5Zm6.75-9h4.5V21h-4.5V4.5Zm6.75 5.25H21V21h-4.5V9.75Z" />'
+  const ICONO_COLECCION = '<path stroke-linecap="round" stroke-linejoin="round" d="M6 6.878V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 18 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 0 0 4.5 9v.878m13.5-3A2.25 2.25 0 0 1 19.5 9v.878m0 0a2.246 2.246 0 0 0-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0 1 21 12v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6c0-.98.626-1.813 1.5-2.122" />'
   const nombreUsuario = (u) => u.nombre || u.email
 
   function flash(texto, tipo = 'ok') { ui.flash = { texto, tipo } }
@@ -117,7 +122,6 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   function vTableros() {
     if (!T) return cargando()
     const activos = T.filter((t) => t.activo).sort(porNombre)
-    const grupos = agrupar(activos)
     const totalSinFiltrar = activos.length + ejemplos.length
     const visible = (estado, nombre) =>
       ui.filtro.includes(estado) && (!ui.busqueda || normalizar(nombre).includes(normalizar(ui.busqueda)))
@@ -159,28 +163,26 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
       ${totalSinFiltrar === 0 ? vacio('Todavía no tenés tableros asignados', 'Cuando el administrador te dé acceso a un reporte, va a aparecer acá.') : ''}
       ${totalSinFiltrar > 0 && nVisibles === 0 ? '<div class="card mb-6 px-4 py-3 text-sm text-slate-500">No hay nada para mostrar con los filtros elegidos.</div>' : ''}
 
-      ${Object.entries(grupos).map(([cat, items]) => {
-        const vis = items.filter((t) => visible(estadoDe(t), t.nombre))
+      ${(() => {
+        const vis = activos.filter((t) => visible(estadoDe(t), t.nombre))
         if (!vis.length) return ''
         return `
         <section class="mb-10">
-          <h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400">${esc(cat)}</h2>
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             ${vis.map((t) => `
             <a href="#tablero/${esc(t.id)}" class="card group relative flex flex-col overflow-hidden p-5 transition hover:border-brand-300 hover:shadow-md">
               <div class="status-ribbon-sm ${ribbonClase(estadoDe(t))}"><span>${ESTADOS[estadoDe(t)]}</span></div>
               <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.5h4.5V21H3v-7.5Zm6.75-9h4.5V21h-4.5V4.5Zm6.75 5.25H21V21h-4.5V9.75Z" />
-                </svg>
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">${esColeccion(t) ? ICONO_COLECCION : ICONO_TABLERO}</svg>
               </div>
               <h3 class="font-medium text-slate-900 group-hover:text-brand-700">${esc(t.nombre)}</h3>
+              ${esColeccion(t) ? `<div class="mt-1">${chipColeccion(t)}</div>` : ''}
               ${t.descripcion ? `<p class="mt-1 line-clamp-2 text-sm text-slate-500">${esc(t.descripcion)}</p>` : ''}
-              <span class="mt-4 text-xs font-medium text-slate-400 group-hover:text-brand-600">Abrir tablero →</span>
+              <span class="mt-4 text-xs font-medium text-slate-400 group-hover:text-brand-600">${esColeccion(t) ? 'Abrir colección →' : 'Abrir tablero →'}</span>
             </a>`).join('')}
           </div>
         </section>`
-      }).join('')}
+      })()}
 
       ${(() => {
         const vis = ejemplos.filter((d) => visible('demo', d.name))
@@ -208,12 +210,14 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   // ---------------------------------------------------------------------------
   // Un tablero (iframe de Power BI)
   // ---------------------------------------------------------------------------
-  async function vTablero(id) {
+  async function vTablero(id, pagina) {
     let t = null
+    ui.col = null
     try { t = await tableros.leerConEmbed(id) } catch (e) { if (e.code !== 'permission-denied') console.error(e) }
-    if (!t || !t.activo || !t.url) {
+    if (!t || !t.activo || (esColeccion(t) ? !(t.paginas || []).length : !t.url)) {
       return noDisponible('Tablero no disponible', 'El tablero no existe o no tenés permiso para verlo.')
     }
+    if (esColeccion(t)) return vColeccion(t, pagina)
     const estado = estadoDe(t)
     return `
     <main class="mx-auto flex h-[calc(100vh-4rem)] max-w-[1800px] flex-col px-4 py-6 sm:px-6 lg:px-8">
@@ -227,6 +231,54 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
         <iframe src="${esc(t.url)}" title="${esc(t.nombre)}" allowfullscreen referrerpolicy="no-referrer"></iframe>
       </div>
     </main>`
+  }
+
+  // Colección: un tablero por vez, en el orden en que se cargaron, con flechas abajo (como en Power BI).
+  // La página va en la dirección (#tablero/<id>/<n>) para poder recargar o compartir.
+  function vColeccion(t, pagina) {
+    const P = t.paginas
+    const i = Math.min(Math.max((parseInt(pagina, 10) || 1) - 1, 0), P.length - 1)
+    ui.col = { id: t.id, paginas: P, i }
+    const estado = estadoDe(t)
+    const flecha = (d) => `<svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="${d}" clip-rule="evenodd"/></svg>`
+    return `
+    <main class="mx-auto flex h-[calc(100vh-4rem)] max-w-[1800px] flex-col px-4 py-6 sm:px-6 lg:px-8">
+      <div class="mb-4 min-w-0">
+        ${volver('#tableros', 'Volver a mis tableros')}
+        <div class="mt-1 flex flex-wrap items-center gap-2">
+          <h1 class="truncate text-xl font-semibold tracking-tight text-slate-900">${esc(t.nombre)}</h1>
+          ${chipColeccion(t)}
+        </div>
+        ${t.descripcion ? `<p class="mt-0.5 truncate text-sm text-slate-500">${esc(t.descripcion)}</p>` : ''}
+      </div>
+      <div class="card embed-frame min-h-0 flex-1 p-0">
+        <div class="status-ribbon ${ribbonClase(estado)}"><span>${ESTADOS[estado]}</span></div>
+        <iframe id="colFrame" src="${esc(P[i].url)}" title="${esc(P[i].nombre)}" allowfullscreen referrerpolicy="no-referrer"></iframe>
+      </div>
+      <nav class="mt-3 flex items-center justify-center gap-2" aria-label="Tableros de la colección">
+        <button type="button" class="btn-ghost !p-2" data-col-ant aria-label="Tablero anterior" ${i === 0 ? 'disabled' : ''}>${flecha('M12.79 5.23a.75.75 0 01-.02 1.06L8.83 10l3.94 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z')}</button>
+        <select id="colSel" class="input !w-auto max-w-xs !py-1.5 text-sm" aria-label="Elegir tablero">
+          ${P.map((p, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
+        </select>
+        <span class="min-w-[4.5rem] text-center text-xs font-medium text-slate-500" id="colPos">${i + 1} de ${P.length}</span>
+        <button type="button" class="btn-ghost !p-2" data-col-sig aria-label="Tablero siguiente" ${i === P.length - 1 ? 'disabled' : ''}>${flecha('M7.21 14.77a.75.75 0 01.02-1.06L11.17 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z')}</button>
+      </nav>
+    </main>`
+  }
+
+  // Cambia de tablero dentro de la colección sin volver a leer los datos.
+  function irPagina(i) {
+    const c = ui.col
+    if (!c || i < 0 || i >= c.paginas.length || !$('colFrame')) return
+    c.i = i
+    const p = c.paginas[i]
+    $('colFrame').src = p.url
+    $('colFrame').title = p.nombre
+    $('colSel').value = String(i)
+    $('colPos').textContent = `${i + 1} de ${c.paginas.length}`
+    document.querySelector('[data-col-ant]').disabled = i === 0
+    document.querySelector('[data-col-sig]').disabled = i === c.paginas.length - 1
+    history.replaceState(null, '', `#tablero/${c.id}/${i + 1}`)
   }
 
   // ---------------------------------------------------------------------------
@@ -245,10 +297,10 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
           <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Gestión de tableros</h1>
           <p class="mt-1 text-sm text-slate-500">Marcá en cada cruce qué usuario puede ver qué tablero. Los cambios se aplican al guardar.</p>
         </div>
-        <a href="#admin/tablero/nuevo" class="btn-primary">+ Nuevo tablero</a>
+        ${botonNuevo()}
       </div>
 
-      ${!lista.length ? vacio('Todavía no cargaste ningún tablero', 'Creá el primero con el link de «Publicar en la web» de Power BI.', '<a href="#admin/tablero/nuevo" class="btn-primary mt-6">+ Nuevo tablero</a>') : `
+      ${!lista.length ? vacio('Todavía no cargaste ningún tablero', 'Creá el primero con el link de «Publicar en la web» de Power BI.', `<div class="mt-6">${botonNuevo()}</div>`) : `
       <form id="matriz">
         <div class="card overflow-hidden">
           <div class="overflow-x-auto">
@@ -283,7 +335,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
                       <div class="min-w-0 flex-1">
                         <p class="truncate font-medium text-slate-900">${esc(t.nombre)}
                           ${!t.activo ? '<span class="badge ml-1 bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>' : ''}</p>
-                        <p class="mt-0.5 truncate text-xs text-slate-500">${esc(categoria(t))}${t.descripcion ? ` · ${esc(t.descripcion)}` : ''}</p>
+                        ${esColeccion(t) || t.descripcion ? `<p class="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500">${chipColeccion(t)}${t.descripcion ? `<span class="truncate">${esc(t.descripcion)}</span>` : ''}</p>` : ''}
                       </div>
                       <div class="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
                         <a href="#tablero/${esc(t.id)}" class="rounded px-1.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">Ver</a>
@@ -312,6 +364,26 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     </main>`
   }
 
+  // «Nuevo»: despliega Tablero / Colección de tableros.
+  function botonNuevo() {
+    const op = (hash, titulo, texto, icono) => `
+      <a href="${hash}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50">
+        <svg class="mt-0.5 h-5 w-5 shrink-0 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">${icono}</svg>
+        <span><span class="block text-sm font-medium text-slate-900">${titulo}</span><span class="block text-xs text-slate-500">${texto}</span></span>
+      </a>`
+    return `
+      <details class="relative" data-nuevo>
+        <summary class="btn-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          Nuevo
+          <svg class="-mr-1 ml-1 h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </summary>
+        <div class="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left shadow-lg">
+          ${op('#admin/tablero/nuevo', 'Tablero', 'Un informe de Power BI.', ICONO_TABLERO)}
+          ${op('#admin/coleccion/nuevo', 'Colección de tableros', 'Varios informes que se recorren con flechas.', ICONO_COLECCION)}
+        </div>
+      </details>`
+  }
+
   async function guardarMatriz(form) {
     const marcados = new Map(T.map((t) => [t.id, new Set()]))
     form.querySelectorAll('input[data-t]').forEach((c) => { if (c.checked) marcados.get(c.dataset.t)?.add(c.dataset.u) })
@@ -336,37 +408,44 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   // ---------------------------------------------------------------------------
   // Nuevo / editar tablero
   // ---------------------------------------------------------------------------
-  async function vFormTablero(id) {
+  async function vFormTablero(id, tipoNuevo = 'tablero') {
     const esNuevo = id === 'nuevo'
-    let t = { nombre: '', descripcion: '', categoria: '', url: '', activo: true, estado: 'testing' }
+    let t = tipoNuevo === 'coleccion'
+      ? { nombre: '', descripcion: '', tipo: 'coleccion', paginas: [{ nombre: '', url: '' }], activo: true, estado: 'testing' }
+      : { nombre: '', descripcion: '', url: '', activo: true, estado: 'testing' }
     if (!esNuevo) {
       try { t = await tableros.leerConEmbed(id) } catch (e) { console.error(e); t = null }
       if (!t) return noDisponible('No encontrado', 'El tablero no existe.')
     }
+    const col = esColeccion(t)
+    const cosa = col ? 'colección' : 'tablero'
     return `
-    <main class="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
+    <main class="mx-auto ${col ? 'max-w-3xl' : 'max-w-2xl'} px-4 py-10 sm:px-6 lg:px-8">
       ${flashHtml()}
       ${volver('#admin/tableros', 'Volver a gestión')}
-      <h1 class="mb-8 mt-1 text-2xl font-semibold tracking-tight text-slate-900">${esNuevo ? 'Nuevo tablero' : 'Editar tablero'}</h1>
-      <form id="formTablero" data-id="${esNuevo ? '' : esc(id)}" class="card space-y-5 p-6">
+      <h1 class="mb-8 mt-1 text-2xl font-semibold tracking-tight text-slate-900">${esNuevo ? (col ? 'Nueva colección de tableros' : 'Nuevo tablero') : (col ? 'Editar colección' : 'Editar tablero')}</h1>
+      <form id="formTablero" data-id="${esNuevo ? '' : esc(id)}" data-tipo="${col ? 'coleccion' : 'tablero'}" class="card space-y-5 p-6" novalidate>
         <div>
-          <label class="label" for="fNombre">Nombre</label>
-          <input class="input" id="fNombre" required maxlength="120" value="${esc(t.nombre)}" placeholder="Ventas mensuales">
+          <label class="label" for="fNombre">${col ? 'Nombre de la colección' : 'Nombre'}</label>
+          <input class="input" id="fNombre" required maxlength="120" value="${esc(t.nombre)}" placeholder="${col ? 'Cierre mensual' : 'Ventas mensuales'}">
         </div>
         <div>
           <label class="label" for="fDesc">Descripción</label>
-          <textarea class="input" id="fDesc" rows="2" placeholder="Qué muestra este tablero">${esc(t.descripcion || '')}</textarea>
+          <textarea class="input" id="fDesc" rows="2" placeholder="${col ? 'Qué reúne esta colección' : 'Qué muestra este tablero'}">${esc(t.descripcion || '')}</textarea>
         </div>
+        ${col ? `
         <div>
-          <label class="label" for="fCat">Categoría</label>
-          <input class="input" id="fCat" maxlength="60" value="${esc(t.categoria || '')}" placeholder="Comercial">
-          <p class="mt-1.5 text-xs text-slate-500">Se usa para agrupar los tableros en el listado. Vacío = «General».</p>
-        </div>
+          <span class="label">Tableros de la colección</span>
+          <p class="mb-3 text-xs text-slate-500">Se ven en este orden y se recorren con las flechas de abajo. Para cada uno: un nombre y el link de
+            <span class="text-slate-700">Power BI › Archivo › Insertar informe › Publicar en la web</span> (se puede pegar el iframe completo).</p>
+          <ol id="colPaginas" class="space-y-2">${(t.paginas || []).map(filaPagina).join('')}</ol>
+          <button type="button" class="btn-ghost mt-3 !px-3 !py-1.5 text-xs" data-p-agregar>+ Agregar tablero</button>
+        </div>` : `
         <div>
           <label class="label" for="fUrl">URL de embed (Power BI · Publicar en la web)</label>
           <input class="input font-mono text-xs" id="fUrl" required value="${esc(t.url || '')}" placeholder="https://app.powerbi.com/view?r=eyJrIjoi...">
           <p class="mt-1.5 text-xs text-slate-500">En Power BI: <span class="text-slate-700">Archivo › Insertar informe › Publicar en la web</span>, y pegá acá el <span class="text-slate-700">src</span> del iframe. Solo se aceptan dominios de powerbi.com.</p>
-        </div>
+        </div>`}
         <div>
           <span class="label">Estado</span>
           <div class="grid grid-cols-2 gap-3">
@@ -379,7 +458,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
               <span class="text-sm font-medium text-slate-900">En producción</span>
             </label>
           </div>
-          <p class="mt-1.5 text-xs text-slate-500">Define la etiqueta de color que ven los usuarios sobre el tablero.</p>
+          <p class="mt-1.5 text-xs text-slate-500">Define la etiqueta de color que ven los usuarios sobre ${col ? 'la colección' : 'el tablero'}.</p>
         </div>
         <label class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <input type="checkbox" id="fActivo" class="checkbox" ${t.activo ? 'checked' : ''}>
@@ -390,23 +469,58 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
         </label>
         <div class="flex justify-end gap-3 border-t border-slate-200 pt-5">
           <a href="#admin/tableros" class="btn-ghost">Cancelar</a>
-          <button type="submit" class="btn-primary">${esNuevo ? 'Crear tablero' : 'Guardar cambios'}</button>
+          <button type="submit" class="btn-primary">${esNuevo ? (col ? 'Crear colección' : 'Crear tablero') : 'Guardar cambios'}</button>
         </div>
       </form>
       ${esNuevo ? '' : `
       <div class="card mt-6 flex flex-wrap items-center justify-between gap-4 border-rose-200 p-6">
         <div>
-          <h2 class="text-sm font-medium text-slate-900">Eliminar tablero</h2>
-          <p class="mt-0.5 text-xs text-slate-500">Se borra el tablero y todos los permisos asociados. No se puede deshacer.</p>
+          <h2 class="text-sm font-medium text-slate-900">Eliminar ${cosa}</h2>
+          <p class="mt-0.5 text-xs text-slate-500">Se borra ${col ? 'la colección, sus tableros' : 'el tablero'} y todos los permisos asociados. No se puede deshacer.</p>
         </div>
         <button type="button" class="btn-danger" data-borrar-tablero="${esc(id)}" data-nombre="${esc(t.nombre)}">Eliminar</button>
       </div>`}
     </main>`
   }
 
-  /** Solo aceptamos embeds servidos por Power BI (las reglas de Firestore lo vuelven a validar). */
+  // Una fila del editor de colección: número, nombre, link y botones para subir, bajar y quitar.
+  function filaPagina(p) {
+    const boton = (attr, titulo, d) => `
+      <button type="button" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent" ${attr} title="${titulo}" aria-label="${titulo}">
+        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="${d}" clip-rule="evenodd"/></svg>
+      </button>`
+    return `
+      <li class="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3" data-pagina>
+        <span class="mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700" data-p-num></span>
+        <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,13rem)_1fr]">
+          <input class="input" data-p-nombre maxlength="120" value="${esc(p.nombre || '')}" placeholder="Nombre" aria-label="Nombre del tablero">
+          <input class="input font-mono text-xs" data-p-url value="${esc(p.url || '')}" placeholder="https://app.powerbi.com/view?r=..." aria-label="Link del tablero">
+        </div>
+        <div class="mt-1 flex shrink-0 items-center">
+          ${boton('data-p-subir', 'Subir', 'M14.77 12.79a.75.75 0 01-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z')}
+          ${boton('data-p-bajar', 'Bajar', 'M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z')}
+          ${boton('data-p-quitar', 'Quitar', 'M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z')}
+        </div>
+      </li>`
+  }
+
+  // Numera las filas y habilita/deshabilita subir, bajar y quitar según la posición.
+  function numerarPaginas() {
+    const filas = [...document.querySelectorAll('#colPaginas [data-pagina]')]
+    filas.forEach((f, i) => {
+      f.querySelector('[data-p-num]').textContent = i + 1
+      f.querySelector('[data-p-subir]').disabled = i === 0
+      f.querySelector('[data-p-bajar]').disabled = i === filas.length - 1
+      f.querySelector('[data-p-quitar]').disabled = filas.length === 1
+    })
+  }
+
+  /** Solo aceptamos embeds servidos por Power BI (las reglas de Firestore lo vuelven a validar).
+   *  Acepta el link o el iframe completo que da Power BI (toma su src). */
   function normalizarEmbed(raw) {
-    const value = String(raw || '').trim()
+    let value = String(raw || '').trim()
+    const iframe = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(value)
+    if (iframe) value = iframe[1].replace(/&amp;/g, '&')
     if (!value) return { error: 'La URL de embed es obligatoria.' }
     let url
     try { url = new URL(value) } catch { return { error: 'La URL de embed no es válida.' } }
@@ -415,24 +529,53 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     return { value: url.toString() }
   }
 
+  // Muestra un error arriba del formulario sin redibujarlo (así no se pierde lo cargado).
+  function errorEnFormulario(texto) {
+    const main = $('view').querySelector('main')
+    main.querySelector(':scope > [role="status"]')?.remove()
+    flash(texto, 'error')
+    main.insertAdjacentHTML('afterbegin', flashHtml())
+    window.scrollTo(0, 0)
+  }
+
   async function guardarTablero(form) {
     const id = form.dataset.id
+    const col = form.dataset.tipo === 'coleccion'
     const nombre = $('fNombre').value.trim()
-    const embed = normalizarEmbed($('fUrl').value)
-    if (!nombre) { flash('El nombre es obligatorio.', 'error'); return render() }
-    if (embed.error) { flash(embed.error, 'error'); return render() }
+    if (!nombre) return errorEnFormulario(col ? 'El nombre de la colección es obligatorio.' : 'El nombre es obligatorio.')
+    let contenido
+    if (col) {
+      const paginas = []
+      const filas = [...form.querySelectorAll('[data-pagina]')]
+      for (const [i, f] of filas.entries()) {
+        const n = f.querySelector('[data-p-nombre]').value.trim()
+        const u = f.querySelector('[data-p-url]').value.trim()
+        if (!n && !u) continue // fila vacía: se ignora
+        if (!n) return errorEnFormulario(`Tablero ${i + 1}: falta el nombre.`)
+        const e = normalizarEmbed(u)
+        if (e.error) return errorEnFormulario(`Tablero ${i + 1} («${n}»): ${e.error}`)
+        paginas.push({ nombre: n, url: e.value })
+      }
+      if (!paginas.length) return errorEnFormulario('Agregá al menos un tablero a la colección, con nombre y link.')
+      if (paginas.length > 50) return errorEnFormulario('Una colección puede tener hasta 50 tableros.')
+      contenido = { paginas }
+    } else {
+      const embed = normalizarEmbed($('fUrl').value)
+      if (embed.error) return errorEnFormulario(embed.error)
+      contenido = { url: embed.value }
+    }
     const ahora = new Date().toISOString()
     const datos = {
       nombre,
       descripcion: $('fDesc').value.trim(),
-      categoria: $('fCat').value.trim(),
       estado: form.querySelector('input[name="estado"]:checked')?.value === 'produccion' ? 'produccion' : 'testing',
       activo: $('fActivo').checked,
       actualizado: ahora,
-      ...(id ? {} : { lectores: [], creado: ahora, creadoPor: perfil.uid })
+      ...(id ? {} : { tipo: col ? 'coleccion' : 'tablero', lectores: [], creado: ahora, creadoPor: perfil.uid })
     }
-    await tableros.guardar(id || null, datos, embed.value)
-    flash(id ? 'Tablero actualizado.' : `Tablero "${nombre}" creado.`)
+    await tableros.guardar(id || null, datos, contenido)
+    const cosa = col ? 'Colección' : 'Tablero'
+    flash(id ? `${cosa} actualizad${col ? 'a' : 'o'}.` : `${cosa} «${nombre}» cread${col ? 'a' : 'o'}. Asignale usuarios en la matriz.`)
     ir('#admin/tableros')
   }
 
@@ -571,7 +714,6 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     if (!u) return noDisponible('No encontrado', 'El usuario no existe.')
     const lista = [...T].sort(porNombre)
     const nAsignados = lista.filter((t) => (t.lectores || []).includes(uid)).length
-    const grupos = agrupar(lista)
     return `
     <main class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       ${flashHtml()}
@@ -588,24 +730,25 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
         Esta cuenta está inactiva. Los permisos se guardan y aplican cuando la vuelvas a activar en Usuarios.
       </div>` : ''}
       <form id="formPermisos" data-uid="${esc(uid)}" class="space-y-6">
-        ${!lista.length ? `<div class="card px-6 py-12 text-center text-sm text-slate-500">No hay tableros cargados todavía. <a href="#admin/tablero/nuevo" class="font-medium text-brand-600 hover:underline">Creá el primero</a>.</div>` : ''}
-        ${Object.entries(grupos).map(([cat, items]) => `
+        ${!lista.length ? `<div class="card px-6 py-12 text-center text-sm text-slate-500">No hay tableros cargados todavía. <a href="#admin/tableros" class="font-medium text-brand-600 hover:underline">Creá el primero en Gestión</a>.</div>` : ''}
+        ${lista.length ? `
         <section class="card overflow-hidden">
-          <h2 class="border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">${esc(cat)}</h2>
+          <h2 class="border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Tableros y colecciones</h2>
           <ul class="divide-y divide-slate-200">
-            ${items.map((t) => `
+            ${lista.map((t) => `
             <li>
               <label class="flex cursor-pointer items-start gap-3 px-5 py-4 hover:bg-slate-50">
                 <input type="checkbox" value="${esc(t.id)}" class="checkbox mt-0.5" ${(t.lectores || []).includes(uid) ? 'checked' : ''}>
                 <span class="min-w-0">
                   <span class="block font-medium text-slate-900">${esc(t.nombre)}
+                    ${chipColeccion(t)}
                     ${!t.activo ? '<span class="badge ml-1 bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>' : ''}</span>
                   ${t.descripcion ? `<span class="block text-sm text-slate-500">${esc(t.descripcion)}</span>` : ''}
                 </span>
               </label>
             </li>`).join('')}
           </ul>
-        </section>`).join('')}
+        </section>` : ''}
         <div class="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-100/95 py-4 backdrop-blur">
           <button type="button" class="btn-ghost" data-todos="#formPermisos">Marcar / desmarcar todos</button>
           <button type="submit" class="btn-primary">Guardar permisos</button>
@@ -680,10 +823,12 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     const mio = ++turno
     renderNav(r)
     let html
-    if (r[0] === 'tablero' && r[1]) html = await vTablero(r[1])
+    if (r[0] !== 'tablero') ui.col = null
+    if (r[0] === 'tablero' && r[1]) html = await vTablero(r[1], r[2])
     else if (r[0] === 'cuenta' && r[1] === 'clave') html = vClave()
     else if (r[0] === 'admin' && !esAdmin) html = noDisponible('Sin permisos', 'Necesitás una cuenta de administrador para acceder a esta sección.')
     else if (r[0] === 'admin' && r[1] === 'tablero' && r[2]) html = await vFormTablero(r[2])
+    else if (r[0] === 'admin' && r[1] === 'coleccion' && r[2] === 'nuevo') html = await vFormTablero('nuevo', 'coleccion')
     else if (r[0] === 'admin' && r[1] === 'usuarios' && r[2]) html = vPermisos(r[2])
     else if (r[0] === 'admin' && r[1] === 'usuarios') html = vUsuarios()
     else if (r[0] === 'admin') html = vGestion()
@@ -691,6 +836,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     else html = noDisponible('No encontrado', 'La página que buscás no existe.')
     if (mio !== turno) return // llegó otra navegación mientras se cargaba esta
     $('view').innerHTML = html
+    if ($('colPaginas')) numerarPaginas()
     document.title = `${cliente.nombre} · ${company.app.name}`
   }
 
@@ -714,6 +860,13 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   // ---------------------------------------------------------------------------
   // Eventos (delegados: las vistas se redibujan con innerHTML)
   // ---------------------------------------------------------------------------
+  // El menú «Nuevo» (details) se cierra al tocar fuera de él o al elegir una opción.
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details[data-nuevo][open]').forEach((d) => {
+      if (!d.contains(e.target) || e.target.closest('a')) d.open = false
+    })
+  })
+
   document.addEventListener('click', async (e) => {
     const el = e.target.closest('button, [data-ejemplo]')
     if (!el) return
@@ -726,6 +879,20 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
       boxes.forEach((b) => { b.checked = marcar })
       return
     }
+
+    // Colección: flechas del visor y editor de tableros.
+    if (el.matches('[data-col-ant]')) return irPagina(ui.col.i - 1)
+    if (el.matches('[data-col-sig]')) return irPagina(ui.col.i + 1)
+    if (el.matches('[data-p-agregar]')) {
+      $('colPaginas').insertAdjacentHTML('beforeend', filaPagina({}))
+      numerarPaginas()
+      $('colPaginas').lastElementChild.querySelector('[data-p-nombre]').focus()
+      return
+    }
+    const fila = el.closest('[data-pagina]')
+    if (fila && el.matches('[data-p-subir]') && fila.previousElementSibling) { fila.parentNode.insertBefore(fila, fila.previousElementSibling); return numerarPaginas() }
+    if (fila && el.matches('[data-p-bajar]') && fila.nextElementSibling) { fila.parentNode.insertBefore(fila.nextElementSibling, fila); return numerarPaginas() }
+    if (fila && el.matches('[data-p-quitar]')) { fila.remove(); return numerarPaginas() }
 
     if (el.matches('[data-ejemplo]')) return abrirVisor(el.dataset.ejemplo, el.dataset.nombre)
     if (el.id === 'visorCerrar') return cerrarVisor()
@@ -799,6 +966,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
   }
 
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'colSel') return irPagina(Number(e.target.value))
     if (e.target.matches('[data-sel-todos]')) {
       document.querySelectorAll('#matriz input[data-sel]').forEach((c) => { c.checked = e.target.checked })
       return actualizarSeleccion()
@@ -835,7 +1003,17 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
     document.body.classList.remove('overflow-hidden')
   }
   $('visor').addEventListener('click', (e) => { if (e.target === $('visor')) cerrarVisor() })
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarVisor() })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cerrarVisor()
+      document.querySelectorAll('details[data-nuevo][open]').forEach((d) => { d.open = false })
+    }
+    // Flechas del teclado en una colección (salvo que se esté escribiendo o eligiendo en la lista).
+    if (ui.col && $('colFrame') && !e.target.closest('input, textarea, select')) {
+      if (e.key === 'ArrowLeft') irPagina(ui.col.i - 1)
+      if (e.key === 'ArrowRight') irPagina(ui.col.i + 1)
+    }
+  })
 
   if (!location.hash) history.replaceState(null, '', '#tableros')
   render()

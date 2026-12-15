@@ -25,8 +25,9 @@ Firestore (default)          ← base de control
 
 Firestore cli-petroban       ← datos de Petroban
   usuarios/{uid}             nombre, email, rol (admin | lector), activo
-  tableros/{id}              nombre, descripcion, categoria, estado, activo, lectores[]
-  tableros/{id}/privado/embed   url de Power BI
+  tableros/{id}              nombre, descripcion, tipo (tablero | coleccion), nPaginas, estado, activo, lectores[]
+  tableros/{id}/privado/embed   url de Power BI (tablero)
+  tableros/{id}/paginas/{n}     nombre, url, orden (cada tablero de una colección)
 
 Firestore cli-<otro>         ← datos de otro cliente (misma estructura, base separada)
 ```
@@ -212,8 +213,13 @@ Dentro de un cliente aparece una franja «Estás viendo X como superadministrado
 
 **Admin de cliente:**
 - *Gestión* → matriz tableros × usuarios: marcás en cada cruce quién ve qué y guardás.
-  *+ Nuevo tablero* para cargar uno: la URL sale de Power BI (`Archivo › Insertar informe › Publicar
-  en la web`, el `src` del iframe). Solo se aceptan URLs `https` de `powerbi.com`.
+  **Nuevo** → **Tablero** para cargar uno: la URL sale de Power BI (`Archivo › Insertar informe › Publicar
+  en la web`, el `src` del iframe; también se puede pegar el iframe completo). Solo se aceptan URLs
+  `https` de `powerbi.com`. Tildando tableros a la izquierda aparece **Quitar** para eliminarlos.
+- **Nuevo** → **Colección de tableros**: nombre, descripción y la lista de tableros (nombre + link de
+  cada uno), que se puede ordenar con las flechas ↑ ↓. Quien la abre ve un tablero por vez, en ese orden,
+  y los recorre con las flechas de abajo, la lista desplegable o las flechas del teclado. Los permisos
+  se dan igual que a un tablero (en la matriz o en *Permisos* de cada usuario).
 - *Usuarios* → crear cuentas (email + contraseña inicial), editar nombre/rol/activo o eliminarlas.
   Eliminar borra el perfil, sus permisos y su asociación al cliente; la cuenta de acceso en sí se
   borra desde la consola de Firebase → Authentication.

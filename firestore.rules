@@ -109,12 +109,16 @@ service cloud.firestore {
     }
 
     // Tableros: el listado nunca incluye el link de Power BI (vive aparte, en privado/embed).
+    // Una colección (tipo "coleccion") es un tablero cuyos links viven en paginas/{n}: varios tableros
+    // que se ven en orden y se recorren con flechas.
     // Un lector solo puede leer los tableros donde figura en "lectores". La app consulta con
     // where("lectores", "array-contains", uid), que es exactamente lo que esta regla permite.
     match /tableros/{id} {
       allow read: if esAdmin() || esLectorDe(resource.data);
       allow create, update: if esAdmin()
-        && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'categoria', 'estado', 'activo', 'lectores', 'creado', 'creadoPor', 'actualizado'])
+        && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'categoria', 'tipo', 'nPaginas', 'estado', 'activo', 'lectores', 'creado', 'creadoPor', 'actualizado'])
+        && (!('tipo' in request.resource.data) || request.resource.data.tipo in ['tablero', 'coleccion'])
+        && (!('nPaginas' in request.resource.data) || request.resource.data.nPaginas is int)
         && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
         && request.resource.data.estado in ['testing', 'produccion']
         && request.resource.data.activo is bool
@@ -130,6 +134,20 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['url'])
           && request.resource.data.url is string
           && request.resource.data.url.matches('^https://([A-Za-z0-9-]+[.])*powerbi[.]com(/.*)?$');
+        allow delete: if esAdmin();
+      }
+
+      // Tableros de una colección: nombre, link (mismas condiciones que el de un tablero) y orden.
+      match /paginas/{pagina} {
+        allow read: if esAdmin()
+          || (esLectorDe(get(/databases/$(database)/documents/tableros/$(id)).data)
+              && get(/databases/$(database)/documents/tableros/$(id)).data.activo == true);
+        allow create, update: if esAdmin()
+          && request.resource.data.keys().hasOnly(['nombre', 'url', 'orden'])
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
+          && request.resource.data.url is string
+          && request.resource.data.url.matches('^https://([A-Za-z0-9-]+[.])*powerbi[.]com(/.*)?$')
+          && request.resource.data.orden is int;
         allow delete: if esAdmin();
       }
     }
