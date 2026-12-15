@@ -100,7 +100,7 @@ export function iniciarApp({ perfil, cliente, superadmin = false, cuentas, perfi
       </div>` : ''}
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="#tableros" class="flex items-center gap-2.5">
-          <span class="rounded-lg ring-2 ring-white/60">${insignia(cliente)}</span>
+          <span class="rounded-lg ring-2 ring-white/60" data-logo-marco>${insignia(cliente)}</span>
           <span class="hidden text-sm font-semibold tracking-tight text-white sm:block">${esc(company.app.navTitle)} - ${esc(cliente.nombre)}</span>
         </a>
         <nav class="flex items-center gap-1 text-sm">

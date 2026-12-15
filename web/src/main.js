@@ -10,6 +10,7 @@ import { iniciarApp } from './app.js'
 import { iniciarConsola } from './consola.js'
 import { instalarMenu } from './menu.js'
 import { instalarOjos } from './ojo.js'
+import { instalarLogos } from './marca.js'
 
 const $ = (id) => document.getElementById(id)
 const CLAVE_CLIENTE = 'inpbi.cliente' // cliente que el superadmin eligió en la consola (por pestaña)
@@ -19,6 +20,7 @@ const suscripciones = []
 aplicarMarca()
 instalarMenu()
 instalarOjos()
+instalarLogos()
 
 function mostrar(pantalla) {
   $('acceso').hidden = pantalla !== 'acceso'

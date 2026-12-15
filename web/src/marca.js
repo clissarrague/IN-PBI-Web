@@ -91,12 +91,57 @@ export function logoDe(cliente) {
   return (cliente && cliente.logo) || logoMarca
 }
 
-/** Insignia del cliente: su logo o su sigla sobre su color. */
+/** Insignia del cliente: su logo (sobre blanco, o sobre su color si el logo es claro) o su sigla sobre su color. */
 export function insignia(cliente, tam = 'h-9 w-9 text-xs') {
-  if (cliente && cliente.logo) return `<img src="${esc(cliente.logo)}" alt="${esc(cliente.nombre)}" class="${tam} shrink-0 rounded-lg bg-white object-contain">`
-  const sigla = (cliente && (cliente.sigla || cliente.nombre || '?').slice(0, 4)) || '?'
   const color = (cliente && cliente.color) || company.theme.brandColor
+  if (cliente && cliente.logo) {
+    // Si ya se sabe que el logo es claro, sale directo sobre su color (sin parpadeo); si no, lo ajusta instalarLogos().
+    const claro = logosClaros.get(cliente.logo) === true
+    return `<img src="${esc(cliente.logo)}" alt="${esc(cliente.nombre)}" data-logo-color="${esc(color)}" class="${tam} shrink-0 rounded-lg object-contain ${claro ? '' : 'bg-white'}"${claro ? ` style="background:${esc(color)}"` : ''}>`
+  }
+  const sigla = (cliente && (cliente.sigla || cliente.nombre || '?').slice(0, 4)) || '?'
   return `<span class="${tam} flex shrink-0 items-center justify-center rounded-lg font-bold text-white" style="background:${esc(color)}">${esc(sigla.toUpperCase())}</span>`
+}
+
+// Logos claros (blancos o casi blancos sobre fondo transparente): sobre el recuadro blanco no se verían,
+// así que van sobre el color del cliente. Se averigua mirando los píxeles del logo (una vez por logo).
+const logosClaros = new Map()
+function esClaro(img) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 48
+  const ctx = c.getContext('2d')
+  ctx.drawImage(img, 0, 0, 48, 48)
+  const d = ctx.getImageData(0, 0, 48, 48).data
+  let suma = 0, n = 0
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue // transparente
+    suma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+    n++
+  }
+  // Sin transparencia el logo ya trae su propio fondo: se deja como está.
+  if (!n || n > 48 * 48 * 0.97) return false
+  return suma / n / 255 > 0.8
+}
+function ajustarLogo(img) {
+  img.dataset.logoListo = '1'
+  const aplicar = () => {
+    let claro = logosClaros.get(img.getAttribute('src'))
+    if (claro === undefined) {
+      try { claro = esClaro(img) } catch { claro = false }
+      logosClaros.set(img.getAttribute('src'), claro)
+    }
+    if (!claro) return
+    img.classList.remove('bg-white')
+    img.style.background = img.dataset.logoColor
+    img.closest('[data-logo-marco]')?.classList.remove('ring-2', 'ring-white/60')
+  }
+  if (img.complete && img.naturalWidth) aplicar()
+  else img.addEventListener('load', aplicar, { once: true })
+}
+export function instalarLogos() {
+  const revisar = () => document.querySelectorAll('img[data-logo-color]:not([data-logo-listo])').forEach(ajustarLogo)
+  revisar()
+  new MutationObserver(revisar).observe(document.body, { childList: true, subtree: true })
 }
 
 /** Descarta la pantalla de carga, dejándola al menos `minimo` ms como intro de marca. */
